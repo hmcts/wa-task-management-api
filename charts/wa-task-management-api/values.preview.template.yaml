@@ -81,7 +81,7 @@ camunda-bpm:
       CAMUNDA_DB_PASSWORD: ${GENERIC_HMCTS_YAML_PASS}
       CAMUNDA_DB_CONN_OPTIONS: ""
       CAMUNDA_BPM_DATABASE_SCHEMAUPDATE: true
-      CAMUNDA_API_AUTH_ENABLED: true
+      CAMUNDA_API_AUTH_ENABLED: false
       TASK_MANAGEMENT_API_URL: "http://{{ .Release.Name }}-java"
       WA_INITIATE_TASKS_ON_CREATE_ENABLED: true
       S2S_URL: "http://rpe-service-auth-provider-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal"
