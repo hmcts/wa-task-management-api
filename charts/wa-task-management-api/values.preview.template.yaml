@@ -34,9 +34,9 @@ java:
     POSTGRES_NAME: "{{ .Values.postgresql.auth.database}}"
     POSTGRES_REPLICA_NAME: "cft_task_db_replica"
     POSTGRES_USERNAME: "{{ .Values.postgresql.auth.username}}"
-    POSTGRES_PASSWORD: "{{ .Values.postgresql.auth.password}}"
+    POSTGRES_PASSWORD: "${PREVIEW_POSTGRES_PASSWORD}"
     REPLICATION_USERNAME: "{{ .Values.postgresql.auth.username}}"
-    REPLICATION_PASSWORD: "{{ .Values.postgresql.auth.password}}"
+    REPLICATION_PASSWORD: "${PREVIEW_POSTGRES_PASSWORD}"
     POSTGRES_CONNECTION_OPTIONS: ""
     SPRING_PROFILES_ACTIVE: "preview,replica"
     DB_READER_USERNAME: "{{ .Values.postgresql.auth.username}}"
@@ -46,13 +46,14 @@ java:
     auth:
       database: cft_task_db
       username: javapostgres
-      password: ${GENERIC_HMCTS_YAML_PASS}
-      postgresPassword: ${GENERIC_HMCTS_YAML_PASS}
+      # Jenkins supplies one preview-only password for all database connections.
+      password: "${PREVIEW_POSTGRES_PASSWORD}"
+      postgresPassword: "${PREVIEW_POSTGRES_PASSWORD}"
     primary:
       persistence:
         enabled: false
       podAnnotations:
-        wa-preview-database-layout: "tm-camunda-workflow-v1"
+        wa-preview-database-layout: "tm-camunda-password-v2"
       extraEnvVars:
         - name: POSTGRESQL_WAL_LEVEL
           value: "logical"
@@ -66,7 +67,6 @@ java:
             ALTER ROLE javapostgres WITH SUPERUSER;
             CREATE DATABASE "cft_task_db_replica" WITH OWNER = javapostgres ENCODING = 'UTF-8' CONNECTION LIMIT = -1;
             CREATE DATABASE "camunda" WITH OWNER = javapostgres ENCODING = 'UTF-8' CONNECTION LIMIT = -1;
-            CREATE DATABASE "wa_workflow_api" WITH OWNER = javapostgres ENCODING = 'UTF-8' CONNECTION LIMIT = -1;
 
 camunda-bpm:
   enabled: true
@@ -78,7 +78,7 @@ camunda-bpm:
       CAMUNDA_DB_HOST: "{{ .Release.Name }}-postgresql"
       CAMUNDA_DB_NAME: camunda
       CAMUNDA_DB_USER_NAME: javapostgres
-      CAMUNDA_DB_PASSWORD: ${GENERIC_HMCTS_YAML_PASS}
+      CAMUNDA_DB_PASSWORD: "${PREVIEW_POSTGRES_PASSWORD}"
       CAMUNDA_DB_CONN_OPTIONS: ""
       CAMUNDA_BPM_DATABASE_SCHEMAUPDATE: true
       CAMUNDA_API_AUTH_ENABLED: false
@@ -86,29 +86,3 @@ camunda-bpm:
       WA_INITIATE_TASKS_ON_CREATE_ENABLED: true
       S2S_URL: "http://rpe-service-auth-provider-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal"
       S2S_SECRET_CAMUNDA_BPM: ${S2S_SECRET_CAMUNDA_BPM}
-
-wa-workflow-api:
-  enabled: true
-  wa:
-    enabled: false
-  camunda-bpm:
-    enabled: false
-  java:
-    releaseNameOverride: "{{ .Release.Name }}-workflow"
-    ingressHost: "workflow-{{ .Release.Name }}.preview.platform.hmcts.net"
-    disableKeyVaults: true
-    autoscaling:
-      enabled: false
-    environment:
-      CAMUNDA_URL: "http://{{ .Release.Name }}-camunda/engine-rest"
-      WA_TASK_MANAGEMENT_API_URL: "http://{{ .Release.Name }}-java"
-      S2S_URL: "http://rpe-service-auth-provider-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal"
-      S2S_SECRET_WORKFLOW_API: ${S2S_SECRET_WORKFLOW_API}
-      POSTGRES_HOST: "{{ .Release.Name }}-postgresql"
-      POSTGRES_NAME: wa_workflow_api
-      POSTGRES_USERNAME: javapostgres
-      POSTGRES_PASSWORD: ${GENERIC_HMCTS_YAML_PASS}
-      POSTGRES_CONNECTION_OPTIONS: ""
-      DB_READER_USERNAME: javapostgres
-      LAUNCH_DARKLY_SDK_KEY: ${LAUNCH_DARKLY_SDK_KEY}
-      ENVIRONMENT: preview

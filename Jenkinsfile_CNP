@@ -30,13 +30,11 @@ def secrets = [
 
                 secret('launch-darkly-test-env-token', 'LAUNCH_DARKLY_ACCESS_TOKEN'),
                 secret('generic-docker-pact-broker-password', 'GENERIC_DOCKER_PACT_BROKER_YAML_PASS'),
-                secret('generic-hmcts-password', 'GENERIC_HMCTS_YAML_PASS'),
 
         ],
         's2s-${env}': [
                 secret('microservicekey-wa-task-management-api', 'S2S_SECRET_TASK_MANAGEMENT_API'),
                 secret('microservicekey-camunda-bpm', 'S2S_SECRET_CAMUNDA_BPM'),
-                secret('microservicekey-wa-workflow-api', 'S2S_SECRET_WORKFLOW_API'),
         ]
 ]
 
@@ -72,7 +70,6 @@ withPipeline(type, product, component) {
     env.PACT_BROKER_PORT = "443"
     env.PACT_BROKER_SCHEME = "https"
     env.CCD_GW_URL = "https://gateway-ccd.aat.platform.hmcts.net"
-    env.WA_WORKFLOW_API_URL = "http://wa-workflow-api-aat.service.core-compute-aat.internal"
 
     afterSuccess('checkout') {
       sh 'date'
@@ -111,8 +108,8 @@ withPipeline(type, product, component) {
 
     onPR() {
         enablePactAs([AppPipelineDsl.PactRoles.CONSUMER, AppPipelineDsl.PactRoles.PROVIDER])
+        env.PREVIEW_POSTGRES_PASSWORD = "5rBtbAevpZSIb44Q5kMXAI7dLBCIgY9I"
         env.CAMUNDA_URL = "https://camunda-wa-task-management-api-pr-${CHANGE_ID}.preview.platform.hmcts.net/engine-rest"
-        env.WA_WORKFLOW_API_URL = "https://workflow-wa-task-management-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
     }
 
     afterSuccess('akschartsinstall') {

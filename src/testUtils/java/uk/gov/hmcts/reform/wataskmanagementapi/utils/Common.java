@@ -61,7 +61,6 @@ public class Common {
     private final RestApiActions restApiActions;
     private final RestApiActions camundaApiActions;
 
-    private final RestApiActions workflowApiActions;
     private final AuthorizationProvider authorizationProvider;
 
     private final IdamService idamService;
@@ -74,15 +73,13 @@ public class Common {
                   RestApiActions camundaApiActions,
                   AuthorizationProvider authorizationProvider,
                   IdamService idamService,
-                  RoleAssignmentServiceApi roleAssignmentServiceApi,
-                  RestApiActions workflowApiActions) {
+                  RoleAssignmentServiceApi roleAssignmentServiceApi) {
         this.given = given;
         this.restApiActions = restApiActions;
         this.camundaApiActions = camundaApiActions;
         this.authorizationProvider = authorizationProvider;
         this.idamService = idamService;
         this.roleAssignmentServiceApi = roleAssignmentServiceApi;
-        this.workflowApiActions = workflowApiActions;
     }
 
     public void updateTaskWithCustomVariablesOverride(TestVariables task,
@@ -171,7 +168,7 @@ public class Common {
         String caseId = given.iCreateWACcdCase(resourceFileName);
 
         List<CamundaTask> response = given
-            .iSendAMessageToWorkflowApi(caseId, WA_JURISDICTION, WA_CASE_TYPE, taskType, taskName)
+            .iCreateAStandaloneTaskWithCaseId(caseId, WA_JURISDICTION, WA_CASE_TYPE, taskType, taskName)
             .and()
             .iRetrieveATaskWithProcessVariableFilter("caseId", caseId, 1);
 

@@ -180,7 +180,6 @@ To perform appropriate checks with the build:
     ```
   - Your minikube environment should be running correctly.
   - WA CCD definition should be uploaded into your CCD environment: https://github.com/hmcts/wa-ccd-definitions
-  - Ensure wa_workflow_api is running: https://github.com/hmcts/wa-workflow-api
   - Make sure the BPMN and DMN are deployed onto Camunda locally which should have been completed with the minikube setup steps.
     - WA BPMN project is wa-standalone-task-bpmn: https://github.com/hmcts/wa-standalone-task-bpmn
     - WA DMN project is wa-task-configuration-template: https://github.com/hmcts/wa-task-configuration-template
@@ -196,43 +195,50 @@ To perform appropriate checks with the build:
 
 ### Preview functional-test environment
 
-Each PR deploys its own Camunda and Workflow API alongside Task Management. The
-functional tests, preview TM application and preview Workflow API all use that
-Camunda instance. Camunda sends immediate task-initiation requests to the preview
-TM service, so initiation and subsequent task reads use the same TM database.
+Each PR deploys its own Camunda alongside Task Management. The functional tests
+and preview TM application both use that Camunda instance. Standalone-task tests
+also create tasks directly through Camunda. Camunda sends immediate
+task-initiation requests to the preview TM service, so initiation and subsequent
+task reads use the same TM database.
 Shared AAT Camunda would initiate tasks into AAT's TM database instead, causing
 preview task reads to return 404.
 
 The preview uses the existing ephemeral PostgreSQL instance with separate
-`cft_task_db`, `cft_task_db_replica`, `camunda` and `wa_workflow_api` databases.
+`cft_task_db`, `cft_task_db_replica` and `camunda` databases.
+Its fixed preview-only password is defined once as `PREVIEW_POSTGRES_PASSWORD`
+in the Jenkinsfile's `onPR()` block. The preview values reuse
+`${PREVIEW_POSTGRES_PASSWORD}` for PostgreSQL, TM, replication and Camunda.
+This is separate from the shared AAT `POSTGRES_PASSWORD` secret. Changing the
+preview password requires a new database-layout annotation value so an existing
+preview's ephemeral PostgreSQL data is reinitialized with the new credential.
 The database-layout pod annotation recreates existing ephemeral PostgreSQL pods
 when this layout is introduced, so the new initialization scripts take effect.
-Camunda and Workflow chart dependencies are disabled in the base values and
-enabled only in `values.preview.template.yaml`. AAT and nightly test targets
-retain their existing configuration.
+The Camunda chart dependency is disabled in the base values and enabled only in
+`values.preview.template.yaml`. AAT and nightly Camunda test targets retain their
+existing configuration.
 
-`Jenkinsfile_CNP` sets the preview test targets to:
-
-- Camunda: `https://camunda-wa-task-management-api-pr-<PR>.preview.platform.hmcts.net/engine-rest`
-- Workflow: `https://workflow-wa-task-management-api-pr-<PR>.preview.platform.hmcts.net`
+`Jenkinsfile_CNP` sets the preview Camunda test target to
+`https://camunda-wa-task-management-api-pr-<PR>.preview.platform.hmcts.net/engine-rest`.
 
 After chart installation, Jenkins runs
 `bash bin/deploy-preview-camunda-definitions.sh` before functional tests. This
 script downloads BPMN definitions from `wa-standalone-task-bpmn` and DMN
 definitions from `wa-task-configuration-template`, using the `master` branches
 configured at the top of the Jenkinsfile. DMNs use tenant `wa`, and BPMNs are
-deployed without a tenant, following the Workflow API deployment convention.
-The script requires Bash, Git, curl and Python 3. It authenticates through S2S,
+deployed without a tenant, following the existing definition-deployment convention.
+The script requires Bash, Git, curl and Python 3. It obtains a TM S2S token,
 waits for Camunda readiness, fails on unsuccessful uploads and removes its
-temporary files. Camunda API authentication remains enabled.
+temporary files. Preview Camunda's inbound API authentication filter is disabled
+with `CAMUNDA_API_AUTH_ENABLED: false`; TM authentication remains enabled for
+Camunda's initiation requests.
 
-Jenkins needs the `generic-hmcts-password` secret from the WA vault and
-`microservicekey-camunda-bpm` and `microservicekey-wa-workflow-api` from the S2S
-vault, in addition to the existing TM secrets. Preview Camunda uses the published
-Camunda image from its chart; that image must include immediate initiation.
+Jenkins needs `microservicekey-camunda-bpm` from the S2S vault, in addition to the
+existing TM secrets. The definition uploader uses `S2S_SECRET_TASK_MANAGEMENT_API`, which is
+already loaded for TM. Preview Camunda uses the published Camunda image from its
+chart; that image must include immediate initiation.
 
 If preview tasks are missing, check that the definition-deployment hook passed
-and that the test runner, TM and Workflow all use preview Camunda. Then inspect
+and that the test runner and TM both use preview Camunda. Then inspect
 Camunda's initiation logs and its `TASK_MANAGEMENT_API_URL`, which must name the
 preview TM service. All functional tests remain enabled; preview does not use
 manual initiation as a fallback.

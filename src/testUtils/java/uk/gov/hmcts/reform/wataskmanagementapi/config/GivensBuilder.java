@@ -16,8 +16,6 @@ import uk.gov.hmcts.reform.wataskmanagementapi.domain.TestAuthenticationCredenti
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.camunda.CamundaSendMessageRequest;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.camunda.CamundaTask;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.camunda.CamundaValue;
-import uk.gov.hmcts.reform.wataskmanagementapi.domain.camunda.DmnValue;
-import uk.gov.hmcts.reform.wataskmanagementapi.domain.camunda.request.SendMessageRequest;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.task.WarningValues;
 import uk.gov.hmcts.reform.wataskmanagementapi.services.AuthorizationProvider;
 
@@ -44,7 +42,6 @@ import static uk.gov.hmcts.reform.wataskmanagementapi.domain.camunda.CamundaTime
 public class GivensBuilder {
 
     private final RestApiActions camundaApiActions;
-    private final RestApiActions workflowApiActions;
     private final RestApiActions restApiActions;
     private final AuthorizationProvider authorizationProvider;
 
@@ -55,14 +52,12 @@ public class GivensBuilder {
     public GivensBuilder(RestApiActions camundaApiActions,
                          RestApiActions restApiActions,
                          AuthorizationProvider authorizationProvider,
-                         CcdRetryableClient ccdRetryableClient,
-                         RestApiActions workflowApiActions
+                         CcdRetryableClient ccdRetryableClient
     ) {
         this.camundaApiActions = camundaApiActions;
         this.restApiActions = restApiActions;
         this.authorizationProvider = authorizationProvider;
         this.ccdRetryableClient = ccdRetryableClient;
-        this.workflowApiActions = workflowApiActions;
 
     }
 
@@ -70,14 +65,12 @@ public class GivensBuilder {
                          RestApiActions restApiActions,
                          AuthorizationProvider authorizationProvider,
                          CcdRetryableClient ccdRetryableClient,
-                         RestApiActions workflowApiActions,
                          TestAuthenticationCredentials caseCreateCredentials
     ) {
         this.camundaApiActions = camundaApiActions;
         this.restApiActions = restApiActions;
         this.authorizationProvider = authorizationProvider;
         this.ccdRetryableClient = ccdRetryableClient;
-        this.workflowApiActions = workflowApiActions;
         this.caseCreateCredentials = caseCreateCredentials;
     }
 
@@ -95,11 +88,11 @@ public class GivensBuilder {
         return this;
     }
 
-    public GivensBuilder iSendAMessageToWorkflowApi(String caseId, String jurisdiction, String caseType,
-                                                    String taskType, String taskName) {
-        Map<String, DmnValue<?>> processVariables = standaloneProcessVariables(caseId, jurisdiction, caseType,
+    public GivensBuilder iCreateAStandaloneTaskWithCaseId(String caseId, String jurisdiction, String caseType,
+                                                       String taskType, String taskName) {
+        Map<String, CamundaValue<?>> processVariables = standaloneProcessVariables(caseId, jurisdiction, caseType,
             taskType, taskName, now().plusDays(10).format(CAMUNDA_DATA_TIME_FORMATTER));
-        postMessageToWorkflowApi(processVariables);
+        createTask(processVariables);
         return this;
     }
 
@@ -128,24 +121,6 @@ public class GivensBuilder {
 
         Response result = camundaApiActions.post(
             "message",
-            request,
-            authorizationProvider.getServiceAuthorizationHeader()
-        );
-
-        result.then().assertThat()
-            .statusCode(HttpStatus.NO_CONTENT.value());
-    }
-
-    private void postMessageToWorkflowApi(Map<String, DmnValue<?>> processVariables) {
-        SendMessageRequest request = new SendMessageRequest(
-            CREATE_TASK_MESSAGE.toString(),
-            processVariables,
-            null,
-            false
-        );
-
-        Response result = workflowApiActions.post(
-            "/workflow/message",
             request,
             authorizationProvider.getServiceAuthorizationHeader()
         );
@@ -536,21 +511,21 @@ public class GivensBuilder {
         log.info("Submitted case [" + caseId + "]");
     }
 
-    public Map<String, DmnValue<?>> standaloneProcessVariables(String caseId,
+    public Map<String, CamundaValue<?>> standaloneProcessVariables(String caseId,
                                                                String jurisdiction,
                                                                String caseType,
                                                                String taskType,
                                                                String taskName,
                                                                String dueDate
     ) {
-        Map<String, DmnValue<?>> processVariables = new HashMap<>();
-        processVariables.put("dueDate", DmnValue.dmnStringValue(dueDate));
-        processVariables.put("name", DmnValue.dmnStringValue(taskName));
-        processVariables.put("jurisdiction", DmnValue.dmnStringValue(jurisdiction));
-        processVariables.put("caseType", DmnValue.dmnStringValue(caseType));
-        processVariables.put("taskType", DmnValue.dmnStringValue(taskType));
-        processVariables.put("caseId", DmnValue.dmnStringValue(caseId));
-        processVariables.put("idempotencyKey", DmnValue.dmnStringValue(UUID.randomUUID().toString()));
+        Map<String, CamundaValue<?>> processVariables = new HashMap<>();
+        processVariables.put("dueDate", CamundaValue.stringValue(dueDate));
+        processVariables.put("name", CamundaValue.stringValue(taskName));
+        processVariables.put("jurisdiction", CamundaValue.stringValue(jurisdiction));
+        processVariables.put("caseType", CamundaValue.stringValue(caseType));
+        processVariables.put("taskType", CamundaValue.stringValue(taskType));
+        processVariables.put("caseId", CamundaValue.stringValue(caseId));
+        processVariables.put("idempotencyKey", CamundaValue.stringValue(UUID.randomUUID().toString()));
 
         return processVariables;
     }

@@ -74,6 +74,3 @@ java:
 
 camunda-bpm:
   enabled: false
-
-wa-workflow-api:
-  enabled: false

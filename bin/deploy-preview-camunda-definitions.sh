@@ -7,7 +7,7 @@ umask 077
 
 : "${CAMUNDA_URL:?Set CAMUNDA_URL to the preview Camunda /engine-rest URL}"
 : "${S2S_URL:?Set S2S_URL to the service authorisation provider}"
-: "${S2S_SECRET_WORKFLOW_API:?Set S2S_SECRET_WORKFLOW_API for wa_workflow_api}"
+: "${S2S_SECRET_TASK_MANAGEMENT_API:?Set S2S_SECRET_TASK_MANAGEMENT_API for wa_task_management_api}"
 
 dmn_branch=${1:-master}
 bpmn_branch=${2:-master}
@@ -30,13 +30,13 @@ import os
 import struct
 import time
 
-secret = os.environ["S2S_SECRET_WORKFLOW_API"].strip()
+secret = os.environ["S2S_SECRET_TASK_MANAGEMENT_API"].strip()
 key = base64.b32decode(secret + "=" * (-len(secret) % 8), casefold=True)
 counter = struct.pack(">Q", int(time.time()) // 30)
 digest = hmac.new(key, counter, hashlib.sha1).digest()
 offset = digest[-1] & 15
 code = (struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7fffffff) % 1000000
-print(json.dumps({"microservice": "wa_workflow_api", "oneTimePassword": f"{code:06d}"}))
+print(json.dumps({"microservice": "wa_task_management_api", "oneTimePassword": f"{code:06d}"}))
 PY
 
 service_token=$(curl --fail --silent --show-error --connect-timeout 10 --max-time 30 \
