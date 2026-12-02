@@ -203,6 +203,16 @@ task reads use the same TM database.
 Shared AAT Camunda would initiate tasks into AAT's TM database instead, causing
 preview task reads to return 404.
 
+The BPMN starts with an `idempotencyCheck` external task normally handled by
+Workflow API's background worker. Functional-test setup fetches and completes
+that step directly through Camunda for its own newly created case, setting
+`isDuplicate` to `false`. Fixtures use fresh cases and, where supplied, fresh keys;
+Workflow deduplication is outside the TM tests. The fetch is scoped to the case
+ID with a unique worker ID, so parallel tests do not consume each other's tasks.
+If a shared AAT worker has already claimed or completed the step, setup continues
+with normal user-task polling. The BPMN definition and TM initiation remain
+unchanged, and no Workflow deployment is required.
+
 The preview uses the existing ephemeral PostgreSQL instance with separate
 `cft_task_db`, `cft_task_db_replica` and `camunda` databases.
 Its fixed preview-only password is defined once as `PREVIEW_POSTGRES_PASSWORD`

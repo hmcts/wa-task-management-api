@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.wataskmanagementapi.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.restassured.http.Header;
 import io.restassured.http.Headers;
 import io.restassured.response.Response;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +19,7 @@ import uk.gov.hmcts.reform.wataskmanagementapi.domain.camunda.CamundaTask;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.camunda.CamundaValue;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.task.WarningValues;
 import uk.gov.hmcts.reform.wataskmanagementapi.services.AuthorizationProvider;
+import uk.gov.hmcts.reform.wataskmanagementapi.utils.Common;
 
 import java.io.IOException;
 import java.time.OffsetDateTime;
@@ -114,6 +116,7 @@ public class GivensBuilder {
     }
 
     private void createTask(Map<String, CamundaValue<?>> processVariables) {
+        Header serviceAuthorization = authorizationProvider.getServiceAuthorizationHeader();
         CamundaSendMessageRequest request = new CamundaSendMessageRequest(
             CREATE_TASK_MESSAGE.toString(),
             processVariables
@@ -122,11 +125,14 @@ public class GivensBuilder {
         Response result = camundaApiActions.post(
             "message",
             request,
-            authorizationProvider.getServiceAuthorizationHeader()
+            serviceAuthorization
         );
 
         result.then().assertThat()
             .statusCode(HttpStatus.NO_CONTENT.value());
+
+        Common.completeIdempotencyCheck(
+            camundaApiActions, serviceAuthorization, String.valueOf(processVariables.get("caseId").getValue()));
     }
 
     public List<CamundaTask> iRetrieveATaskWithProcessVariableFilter(String key, String value, int taskIndex) {

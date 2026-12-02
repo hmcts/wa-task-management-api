@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.wataskmanagementapi.utils;
 
+import io.restassured.http.Header;
 import io.restassured.http.Headers;
 import io.restassured.response.Response;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,15 +77,18 @@ public class TaskFunctionalTestsInitiationUtils {
     }
 
     public String createTask(CreateTaskMessage createTaskMessage) {
-
+        Header serviceAuthorization = authorizationProvider.getServiceAuthorizationHeader();
         Response camundaResult = taskFunctionalTestsApiUtils.getCamundaApiActions().post(
             "/message",
             createTaskMessage,
-            authorizationProvider.getServiceAuthorizationHeader()
+            serviceAuthorization
         );
 
         camundaResult.then().assertThat()
             .statusCode(HttpStatus.NO_CONTENT.value());
+
+        Common.completeIdempotencyCheck(
+            taskFunctionalTestsApiUtils.getCamundaApiActions(), serviceAuthorization, createTaskMessage.getCaseId());
 
         Object taskName = createTaskMessage.getProcessVariables().get("name").getValue();
 

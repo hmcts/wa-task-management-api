@@ -3,7 +3,9 @@ package uk.gov.hmcts.reform.wataskmanagementapi.utils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
+import io.restassured.http.Header;
 import io.restassured.http.Headers;
+import io.restassured.response.Response;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
 import org.springframework.http.HttpStatus;
@@ -35,6 +37,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 import static java.time.format.DateTimeFormatter.ofPattern;
@@ -80,6 +83,37 @@ public class Common {
         this.authorizationProvider = authorizationProvider;
         this.idamService = idamService;
         this.roleAssignmentServiceApi = roleAssignmentServiceApi;
+    }
+
+    /**
+     * Advances a fresh fixture through the idempotency step normally handled by Workflow.
+     */
+    public static void completeIdempotencyCheck(RestApiActions camundaApiActions,
+                                               Header serviceAuthorization,
+                                               String caseId) {
+        String workerId = "tm-functional-" + UUID.randomUUID();
+        Map<String, Object> fetchRequest = Map.of(
+            "workerId", workerId,
+            "maxTasks", 1,
+            "topics", List.of(Map.of(
+                "topicName", "idempotencyCheck",
+                "lockDuration", 30_000L,
+                "processVariables", Map.of("caseId", caseId)
+            ))
+        );
+        Response response = camundaApiActions.post("/external-task/fetchAndLock", fetchRequest, serviceAuthorization);
+        response.then().assertThat().statusCode(HttpStatus.OK.value());
+
+        // AAT's existing worker may already have taken the task, leaving an empty list.
+        List<String> taskIds = response.jsonPath().getList("id", String.class);
+        for (String taskId : taskIds) {
+            Map<String, Object> completeRequest = Map.of(
+                "workerId", workerId,
+                "variables", Map.of("isDuplicate", CamundaValue.booleanValue(false))
+            );
+            camundaApiActions.post("/external-task/{task-id}/complete", taskId, completeRequest, serviceAuthorization)
+                .then().assertThat().statusCode(HttpStatus.NO_CONTENT.value());
+        }
     }
 
     public void updateTaskWithCustomVariablesOverride(TestVariables task,
