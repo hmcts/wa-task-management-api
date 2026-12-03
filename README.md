@@ -215,7 +215,7 @@ unchanged, and no Workflow deployment is required.
 
 The preview uses the existing ephemeral PostgreSQL instance with separate
 `cft_task_db`, `cft_task_db_replica` and `camunda` databases.
-Its fixed preview-only password is defined once as `PREVIEW_POSTGRES_PASSWORD`
+Its dummy preview-only password is defined once as `PREVIEW_POSTGRES_PASSWORD`
 in the Jenkinsfile's `onPR()` block. The preview values reuse
 `${PREVIEW_POSTGRES_PASSWORD}` for PostgreSQL, TM, replication and Camunda.
 This is separate from the shared AAT `POSTGRES_PASSWORD` secret. Changing the

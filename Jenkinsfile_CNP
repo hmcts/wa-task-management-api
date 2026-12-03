@@ -108,7 +108,7 @@ withPipeline(type, product, component) {
 
     onPR() {
         enablePactAs([AppPipelineDsl.PactRoles.CONSUMER, AppPipelineDsl.PactRoles.PROVIDER])
-        env.PREVIEW_POSTGRES_PASSWORD = "5rBtbAevpZSIb44Q5kMXAI7dLBCIgY9I"
+        env.PREVIEW_POSTGRES_PASSWORD = "some-preview-password"
         env.CAMUNDA_URL = "https://camunda-wa-task-management-api-pr-${CHANGE_ID}.preview.platform.hmcts.net/engine-rest"
     }
 

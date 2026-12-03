@@ -46,14 +46,14 @@ java:
     auth:
       database: cft_task_db
       username: javapostgres
-      # Jenkins supplies one preview-only password for all database connections.
+      # Jenkins supplies one preview-only dummy password for all database connections.
       password: "${PREVIEW_POSTGRES_PASSWORD}"
       postgresPassword: "${PREVIEW_POSTGRES_PASSWORD}"
     primary:
       persistence:
         enabled: false
       podAnnotations:
-        wa-preview-database-layout: "tm-camunda-password-v2"
+        wa-preview-database-layout: "tm-camunda-password-v3"
       extraEnvVars:
         - name: POSTGRESQL_WAL_LEVEL
           value: "logical"

@@ -53,9 +53,6 @@ public class PostTaskAssignByIdControllerTest {
         String caseId = taskFunctionalTestsApiUtils.getGiven()
             .iCreateWACcdCase("requests/ccd/wa_case_data_fixed_hearing_date.json");
 
-        final TestAuthenticationCredentials caseWorkerWithLeadJudgeSpAccess =
-            authorizationProvider.getNewTribunalCaseworker(EMAIL_PREFIX_R3_5);
-
         TestAuthenticationCredentials caseWorkerWithPanelJudgeSpAccess =
             authorizationProvider.getNewTribunalCaseworker(EMAIL_PREFIX_R3_5);
 
@@ -66,6 +63,9 @@ public class PostTaskAssignByIdControllerTest {
             .setupWATaskForGivenCaseAndRetrieveIds(caseId, "processApplication", "Process Application");
         taskId = taskVariables.getTaskId();
         taskFunctionalTestsInitiationUtils.awaitTaskInitiated(taskVariables);
+
+        TestAuthenticationCredentials caseWorkerWithLeadJudgeSpAccess =
+            authorizationProvider.getNewTribunalCaseworker(EMAIL_PREFIX_R3_5);
 
         taskFunctionalTestsApiUtils.getCommon().setupLeadJudgeForSpecificAccess(
             caseWorkerWithLeadJudgeSpAccess.getHeaders(), taskVariables.getCaseId(), WA_JURISDICTION);
@@ -101,9 +101,6 @@ public class PostTaskAssignByIdControllerTest {
         String caseId = taskFunctionalTestsApiUtils.getGiven()
             .iCreateWACcdCase("requests/ccd/wa_case_data_fixed_hearing_date.json");
 
-        final TestAuthenticationCredentials caseMngrWithSpAccess =
-            authorizationProvider.getNewTribunalCaseworker(EMAIL_PREFIX_R3_5);
-
         TestAuthenticationCredentials caseWorkerWithLeadJudgeSpAccess =
             authorizationProvider.getNewTribunalCaseworker(EMAIL_PREFIX_R3_5);
 
@@ -114,6 +111,9 @@ public class PostTaskAssignByIdControllerTest {
             .setupWATaskForGivenCaseAndRetrieveIds(caseId, "processApplication", "Process Application");
         taskId = taskVariables.getTaskId();
         taskFunctionalTestsInitiationUtils.awaitTaskInitiated(taskVariables);
+
+        TestAuthenticationCredentials caseMngrWithSpAccess =
+            authorizationProvider.getNewTribunalCaseworker(EMAIL_PREFIX_R3_5);
 
         taskFunctionalTestsApiUtils.getCommon().setupCaseManagerForSpecificAccess(
             caseMngrWithSpAccess.getHeaders(), taskVariables.getCaseId(), WA_JURISDICTION, WA_CASE_TYPE);
@@ -137,9 +137,6 @@ public class PostTaskAssignByIdControllerTest {
         TestAuthenticationCredentials caseWorkerWithLeadJudgeSpAccess =
             authorizationProvider.getNewTribunalCaseworker(EMAIL_PREFIX_R3_5);
 
-        final TestAuthenticationCredentials caseWorkerWithFtpaJudge =
-            authorizationProvider.getNewTribunalCaseworker(EMAIL_PREFIX_R3_5);
-
         taskFunctionalTestsApiUtils.getCommon().setupHearingPanelJudgeForSpecificAccess(
             caseWorkerWithLeadJudgeSpAccess.getHeaders(), caseId, WA_JURISDICTION, WA_CASE_TYPE);
 
@@ -147,6 +144,9 @@ public class PostTaskAssignByIdControllerTest {
             .setupWATaskForGivenCaseAndRetrieveIds(caseId, "processApplication", "Process Application");
         taskId = taskVariables.getTaskId();
         taskFunctionalTestsInitiationUtils.awaitTaskInitiated(taskVariables);
+
+        TestAuthenticationCredentials caseWorkerWithFtpaJudge =
+            authorizationProvider.getNewTribunalCaseworker(EMAIL_PREFIX_R3_5);
 
         //first assign
         taskFunctionalTestsApiUtils.getCommon().setupFtpaJudgeForSpecificAccess(
