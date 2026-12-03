@@ -202,7 +202,7 @@ public class Common {
         String caseId = given.iCreateWACcdCase(resourceFileName);
 
         List<CamundaTask> response = given
-            .iCreateAStandaloneTaskWithCaseId(caseId, WA_JURISDICTION, WA_CASE_TYPE, taskType, taskName)
+            .createStandaloneTaskWithCaseId(caseId, WA_JURISDICTION, WA_CASE_TYPE, taskType, taskName)
             .and()
             .iRetrieveATaskWithProcessVariableFilter("caseId", caseId, 1);
 
