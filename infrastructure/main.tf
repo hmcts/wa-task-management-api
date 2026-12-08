@@ -78,10 +78,6 @@ module "wa_task_management_api_database_flexible" {
       value = "btree_gin"
     },
     {
-      name  = "azure.extensions"
-      value = "pg_cron"
-    },
-    {
       name  = "statement_timeout"
       value = "60000"
     },
