@@ -32,6 +32,57 @@ If the required permissions are not present then the request will not be fulfill
 
 ![task-management](access-management-process.png)
 
+## System-user task search
+
+`GET /task/searchByCaseId?case_id={caseId}` returns `{"tasks": [...]}` for the case and
+jurisdiction mapped to the authenticated system user. Both `Authorization` (IDAM)
+and `ServiceAuthorization` (S2S) headers are required. This endpoint uses the
+configured system-user mapping rather than ExUI role assignments. It returns all
+matching task states, with an empty list when none match.
+
+Configure the mapping under `search.jurisdictionUsers`. Probate uses
+`PROBATE_SEARCH_EMAIL`, supplied by the `probate-search-email` secret in the
+WA Key Vault. The secret must contain the dedicated Probate system user's email
+address. It is mapped in the base, preview and AAT Helm values. Provision that
+secret before deploying the Helm change. An empty configuration grants no search
+access. Email addresses are matched exactly against the
+IDAM user-info `sub` field (mapped to `UserInfo.email`).
+
+Probate calls this endpoint using its `probate_backend` S2S identity. This service
+is included in the application's default S2S allowlist. Environments that override
+`WA_S2S_AUTHORIZED_SERVICES` must also include `probate_backend` in their list.
+
+The controller checks IDAM user info on each request using the uncached
+`IdamService.getUserInfoForAuthorization` method. Standard IDAM 4xx responses,
+except 429 (rate limiting), or unavailable user details return 401 with
+`IDAM user not available`. A valid user with no configured jurisdiction receives 403 with
+`User does not belong to any jurisdiction`. IDAM dependency failures retain the
+existing downstream error handling. JWT and S2S validation remain unchanged.
+
+The happy-path functional test creates `wa-task-search-functional@fake.hmcts.net`
+using the existing IDAM helper and verifies that the API returns its WA task for
+the requested case. It cleans up the task and leaves user cleanup to IDAM.
+
+The WA mapping uses
+`${WA_SEARCH_EMAIL:wa-task-search-functional@fake.hmcts.net}` in `application.yaml`.
+When `WA_SEARCH_EMAIL` is absent, the functional-test email is authorized for
+jurisdiction `wa`. An explicitly supplied value overrides this default; an empty
+value disables the WA mapping. The default applies in every environment,
+including production, unless overridden. The preview and AAT Helm templates set
+the same email directly and do not reference the `wa-search-email` secret.
+
+The API deployment must use an image containing this configuration. Running the
+nightly functional test does not update the shared AAT API deployment, and a
+variable supplied to the Jenkins test runner does not configure that API.
+
+For local runs, the API uses the default email unless `WA_SEARCH_EMAIL` is set.
+Run the test with the usual functional-test credentials and `TEST_URL` pointing
+to that API:
+
+```shell
+./gradlew functional --tests '*GetSystemTaskSearchControllerTest'
+```
+
 ## Building and deploying the application
 
 ### Building the application
@@ -129,7 +180,6 @@ To perform appropriate checks with the build:
     ```
   - Your minikube environment should be running correctly.
   - WA CCD definition should be uploaded into your CCD environment: https://github.com/hmcts/wa-ccd-definitions
-  - Ensure wa_workflow_api is running: https://github.com/hmcts/wa-workflow-api
   - Make sure the BPMN and DMN are deployed onto Camunda locally which should have been completed with the minikube setup steps.
     - WA BPMN project is wa-standalone-task-bpmn: https://github.com/hmcts/wa-standalone-task-bpmn
     - WA DMN project is wa-task-configuration-template: https://github.com/hmcts/wa-task-configuration-template
@@ -142,6 +192,66 @@ To perform appropriate checks with the build:
   ```
   ./gradlew tests
   ```
+
+### Preview functional-test environment
+
+Each PR deploys its own Camunda alongside Task Management. The functional tests
+and preview TM application both use that Camunda instance. Standalone-task tests
+also create tasks directly through Camunda. Camunda sends immediate
+task-initiation requests to the preview TM service, so initiation and subsequent
+task reads use the same TM database.
+Shared AAT Camunda would initiate tasks into AAT's TM database instead, causing
+preview task reads to return 404.
+
+The BPMN starts with an `idempotencyCheck` external task normally handled by
+Workflow API's background worker. Functional-test setup fetches and completes
+that step directly through Camunda for its own newly created case, setting
+`isDuplicate` to `false`. Fixtures use fresh cases and, where supplied, fresh keys;
+Workflow deduplication is outside the TM tests. The fetch is scoped to the case
+ID with a unique worker ID, so parallel tests do not consume each other's tasks.
+If a shared AAT worker has already claimed or completed the step, setup continues
+with normal user-task polling. The BPMN definition and TM initiation remain
+unchanged, and no Workflow deployment is required.
+
+The preview uses the existing ephemeral PostgreSQL instance with separate
+`cft_task_db`, `cft_task_db_replica` and `camunda` databases.
+Its dummy preview-only password is defined once as `PREVIEW_POSTGRES_PASSWORD`
+in the Jenkinsfile's `onPR()` block. The preview values reuse
+`${PREVIEW_POSTGRES_PASSWORD}` for PostgreSQL, TM, replication and Camunda.
+This is separate from the shared AAT `POSTGRES_PASSWORD` secret. Changing the
+preview password requires a new database-layout annotation value so an existing
+preview's ephemeral PostgreSQL data is reinitialized with the new credential.
+The database-layout pod annotation recreates existing ephemeral PostgreSQL pods
+when this layout is introduced, so the new initialization scripts take effect.
+The Camunda chart dependency is disabled in the base values and enabled only in
+`values.preview.template.yaml`. AAT and nightly Camunda test targets retain their
+existing configuration.
+
+`Jenkinsfile_CNP` sets the preview Camunda test target to
+`https://camunda-wa-task-management-api-pr-<PR>.preview.platform.hmcts.net/engine-rest`.
+
+After chart installation, Jenkins runs
+`bash bin/deploy-preview-camunda-definitions.sh` before functional tests. This
+script downloads BPMN definitions from `wa-standalone-task-bpmn` and DMN
+definitions from `wa-task-configuration-template`, using the `master` branches
+configured at the top of the Jenkinsfile. DMNs use tenant `wa`, and BPMNs are
+deployed without a tenant, following the existing definition-deployment convention.
+The script requires Bash, Git, curl and Python 3. It obtains a TM S2S token,
+waits for Camunda readiness, fails on unsuccessful uploads and removes its
+temporary files. Preview Camunda's inbound API authentication filter is disabled
+with `CAMUNDA_API_AUTH_ENABLED: false`; TM authentication remains enabled for
+Camunda's initiation requests.
+
+Jenkins needs `microservicekey-camunda-bpm` from the S2S vault, in addition to the
+existing TM secrets. The definition uploader uses `S2S_SECRET_TASK_MANAGEMENT_API`, which is
+already loaded for TM. Preview Camunda uses the published Camunda image from its
+chart; that image must include immediate initiation.
+
+If preview tasks are missing, check that the definition-deployment hook passed
+and that the test runner and TM both use preview Camunda. Then inspect
+Camunda's initiation logs and its `TASK_MANAGEMENT_API_URL`, which must name the
+preview TM service. All functional tests remain enabled; preview does not use
+manual initiation as a fallback.
 
 ### Running contract or pact tests:
 
