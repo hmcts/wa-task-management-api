@@ -3,7 +3,9 @@ package uk.gov.hmcts.reform.wataskmanagementapi.utils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
+import io.restassured.http.Header;
 import io.restassured.http.Headers;
+import io.restassured.response.Response;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
 import org.springframework.http.HttpStatus;
@@ -35,6 +37,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 import static java.time.format.DateTimeFormatter.ofPattern;
@@ -61,7 +64,6 @@ public class Common {
     private final RestApiActions restApiActions;
     private final RestApiActions camundaApiActions;
 
-    private final RestApiActions workflowApiActions;
     private final AuthorizationProvider authorizationProvider;
 
     private final IdamService idamService;
@@ -74,15 +76,44 @@ public class Common {
                   RestApiActions camundaApiActions,
                   AuthorizationProvider authorizationProvider,
                   IdamService idamService,
-                  RoleAssignmentServiceApi roleAssignmentServiceApi,
-                  RestApiActions workflowApiActions) {
+                  RoleAssignmentServiceApi roleAssignmentServiceApi) {
         this.given = given;
         this.restApiActions = restApiActions;
         this.camundaApiActions = camundaApiActions;
         this.authorizationProvider = authorizationProvider;
         this.idamService = idamService;
         this.roleAssignmentServiceApi = roleAssignmentServiceApi;
-        this.workflowApiActions = workflowApiActions;
+    }
+
+    /**
+     * Advances a fresh fixture through the idempotency step normally handled by Workflow.
+     */
+    public static void completeIdempotencyCheck(RestApiActions camundaApiActions,
+                                               Header serviceAuthorization,
+                                               String caseId) {
+        String workerId = "tm-functional-" + UUID.randomUUID();
+        Map<String, Object> fetchRequest = Map.of(
+            "workerId", workerId,
+            "maxTasks", 1,
+            "topics", List.of(Map.of(
+                "topicName", "idempotencyCheck",
+                "lockDuration", 30_000L,
+                "processVariables", Map.of("caseId", caseId)
+            ))
+        );
+        Response response = camundaApiActions.post("/external-task/fetchAndLock", fetchRequest, serviceAuthorization);
+        response.then().assertThat().statusCode(HttpStatus.OK.value());
+
+        // AAT's existing worker may already have taken the task, leaving an empty list.
+        List<String> taskIds = response.jsonPath().getList("id", String.class);
+        for (String taskId : taskIds) {
+            Map<String, Object> completeRequest = Map.of(
+                "workerId", workerId,
+                "variables", Map.of("isDuplicate", CamundaValue.booleanValue(false))
+            );
+            camundaApiActions.post("/external-task/{task-id}/complete", taskId, completeRequest, serviceAuthorization)
+                .then().assertThat().statusCode(HttpStatus.NO_CONTENT.value());
+        }
     }
 
     public void updateTaskWithCustomVariablesOverride(TestVariables task,
@@ -171,7 +202,7 @@ public class Common {
         String caseId = given.iCreateWACcdCase(resourceFileName);
 
         List<CamundaTask> response = given
-            .iSendAMessageToWorkflowApi(caseId, WA_JURISDICTION, WA_CASE_TYPE, taskType, taskName)
+            .createStandaloneTaskWithCaseId(caseId, WA_JURISDICTION, WA_CASE_TYPE, taskType, taskName)
             .and()
             .iRetrieveATaskWithProcessVariableFilter("caseId", caseId, 1);
 
@@ -208,7 +239,11 @@ public class Common {
 
     public TestVariables setupWATaskWithAdditionalPropertiesAndRetrieveIds(Map<String, String> additionalProperties, String resourceFileName, String taskType) {
         String caseId = given.iCreateWACcdCase(resourceFileName);
+        return setupWATaskWithAdditionalPropertiesForGivenCaseAndRetrieveIds(additionalProperties, caseId, taskType);
+    }
 
+    public TestVariables setupWATaskWithAdditionalPropertiesForGivenCaseAndRetrieveIds(
+        Map<String, String> additionalProperties, String caseId, String taskType) {
         Map<String, CamundaValue<?>> processVariables =
             given.createDefaultTaskVariables(caseId, WA_JURISDICTION,
                                              WA_CASE_TYPE, taskType, DEFAULT_TASK_NAME, additionalProperties);

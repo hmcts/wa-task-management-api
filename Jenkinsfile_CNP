@@ -7,7 +7,8 @@ import uk.gov.hmcts.contino.AppPipelineDsl
 def type = "java"
 def product = "wa"
 def component = "task-management-api"
-
+def dmnBranch = "master"
+def bpmnBranch = "master"
 
 def secrets = [
         'wa-${env}' : [
@@ -33,6 +34,7 @@ def secrets = [
         ],
         's2s-${env}': [
                 secret('microservicekey-wa-task-management-api', 'S2S_SECRET_TASK_MANAGEMENT_API'),
+                secret('microservicekey-camunda-bpm', 'S2S_SECRET_CAMUNDA_BPM'),
         ]
 ]
 
@@ -68,7 +70,6 @@ withPipeline(type, product, component) {
     env.PACT_BROKER_PORT = "443"
     env.PACT_BROKER_SCHEME = "https"
     env.CCD_GW_URL = "https://gateway-ccd.aat.platform.hmcts.net"
-    env.WA_WORKFLOW_API_URL = "http://wa-workflow-api-aat.service.core-compute-aat.internal"
 
     afterSuccess('checkout') {
       sh 'date'
@@ -107,6 +108,14 @@ withPipeline(type, product, component) {
 
     onPR() {
         enablePactAs([AppPipelineDsl.PactRoles.CONSUMER, AppPipelineDsl.PactRoles.PROVIDER])
+        env.PREVIEW_POSTGRES_PASSWORD = "some-preview-password"
+        env.CAMUNDA_URL = "https://camunda-wa-task-management-api-pr-${CHANGE_ID}.preview.platform.hmcts.net/engine-rest"
+    }
+
+    afterSuccess('akschartsinstall') {
+        onPR {
+            sh "bash ./bin/deploy-preview-camunda-definitions.sh ${dmnBranch} ${bpmnBranch}"
+        }
     }
 
     // Sync environment specific branches with master branch
