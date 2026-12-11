@@ -16,6 +16,8 @@ java:
           alias: app-insights-connection-string
         - name: wa-system-username
           alias: WA_SYSTEM_USERNAME
+        - name: probate-search-email
+          alias: PROBATE_SEARCH_EMAIL
         - name: wa-system-password
           alias: WA_SYSTEM_PASSWORD
         - name: wa-idam-client-secret
@@ -57,8 +59,8 @@ java:
     POSTGRES_REPLICA_HOST: cft-task-postgres-db-flexible-replica-{{ .Values.global.environment }}.postgres.database.azure.com
     POSTGRES_REPLICA_NAME: cft_task_db
     POSTGRES_CONNECTION_OPTIONS: "?sslmode=require"
-    ALLOWED_JURISDICTIONS: wa,ia,sscs,civil,PUBLICLAW,PRIVATELAW,EMPLOYMENT,ST_CIC
-    ALLOWED_CASE_TYPES: asylum,wacasetype,sscs,civil,generalapplication,CARE_SUPERVISION_EPO,PRLAPPS,ET_EnglandWales,ET_EnglandWales_Listings,ET_EnglandWales_Multiple,ET_Scotland,ET_Scotland_Listings,ET_Scotland_Multiple,ET_Admin,privatelaw_exceptionrecord,benefit,CriminalInjuriesCompensation
+    ALLOWED_JURISDICTIONS: wa,ia,sscs,civil,PUBLICLAW,PRIVATELAW,EMPLOYMENT,ST_CIC,DIVORCE
+    ALLOWED_CASE_TYPES: asylum,wacasetype,sscs,civil,generalapplication,CARE_SUPERVISION_EPO,PRLAPPS,ET_EnglandWales,ET_EnglandWales_Listings,ET_EnglandWales_Multiple,ET_Scotland,ET_Scotland_Listings,ET_Scotland_Multiple,ET_Admin,privatelaw_exceptionrecord,benefit,CriminalInjuriesCompensation,financialremedymvp2
     TASK_TYPE_CACHE_TIMEOUT_DURATION: 60
     TASK_TYPE_CACHE_TIMEOUT_TIMEUNIT: MINUTES
     CALENDAR_CACHE_TIMEOUT_DURATION: 24
@@ -66,5 +68,9 @@ java:
     ENVIRONMENT: "{{ .Values.global.environment }}"
     DB_READER_USERNAME: "DTS CFT DB Access Reader"
     MANDATORY_TASK_FIELD_CHECK_ENABLED: false
+    WA_SEARCH_EMAIL: "wa-task-search-functional@fake.hmcts.net"
   spotInstances:
     enabled: false
+
+camunda-bpm:
+  enabled: false
