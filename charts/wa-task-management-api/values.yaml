@@ -72,3 +72,6 @@ java:
     WA_S2S_AUTHORIZED_SERVICES: use_cnp_flux
   spotInstances:
     enabled: false
+
+camunda-bpm:
+  enabled: false
