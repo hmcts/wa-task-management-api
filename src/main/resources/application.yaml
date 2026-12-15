@@ -22,6 +22,7 @@ config:
   initiationRequestRequiredFields: ${INITIATION_REQUEST_REQUIRED_FIELDS:name,taskType,caseId}
   search:
     defaultMaxResults: 50
+    searchActiveTaskRolesOnly: ${TASK_SEARCH_ACTIVE_TASK_ROLES_ONLY:false}
   fieldsToExcludeFromTrim: ${FIELDS_TO_EXCLUDE_FROM_TRIM:description,title,caseName}
   dmnConfigFieldsWithInternalDefaults: ${DMN_CONFIG_FIELDS_WITH_INTERNAL_DEFAULTS:title}
 

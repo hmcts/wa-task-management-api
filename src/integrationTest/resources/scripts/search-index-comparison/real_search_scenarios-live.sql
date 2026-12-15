@@ -1,0 +1,130 @@
+-- Search scenarios built from the supplied SearchTaskRequest log entries and
+-- real Role Assignments.
+--
+-- Each role assignment produces a no-authorization criterion as well as any
+-- specific skill criteria. The compact scenarios below retain those common
+-- no-authorization criteria (represented by '*'). This matches tasks whose
+-- available-task permission has no required authorization.
+--
+-- primaryLocation is intentionally not included: the search path uses the
+-- Role Assignment baseLocation attribute, which is absent from the supplied data.
+SELECT
+    scenario_no,
+    task_id,
+    states,
+    case_ids,
+    assignee,
+    expected_result_floor,
+    filter_signatures,
+    role_signatures
+FROM (VALUES
+    (
+        1,
+        'live-available-tasks-civil-employment-ia',
+        '{UNASSIGNED}'::TEXT[],
+        '{}'::TEXT[],
+        NULL,
+        0,
+        ARRAY[
+            'U:CIVIL:*:hearing_work:*:*',
+            'U:CIVIL:*:upper_tribunal:*:*',
+            'U:CIVIL:*:routine_work:*:*',
+            'U:CIVIL:*:decision_making_work:*:*',
+            'U:CIVIL:*:applications:*:*',
+            'U:CIVIL:*:priority:*:*',
+            'U:CIVIL:*:access_requests:*:*',
+            'U:CIVIL:*:error_management:*:*',
+            'U:CIVIL:*:query_work:*:*',
+            'U:CIVIL:*:stf_24w_hearing_work:*:*',
+            'U:CIVIL:*:stf_24w_routine_work:*:*',
+            'U:CIVIL:*:stf_24w_decision_making_work:*:*',
+            'U:CIVIL:*:stf_24w_applications:*:*',
+            'U:CIVIL:*:stf_24w_upper_tribunal:*:*',
+            'U:EMPLOYMENT:*:hearing_work:*:*',
+            'U:EMPLOYMENT:*:upper_tribunal:*:*',
+            'U:EMPLOYMENT:*:routine_work:*:*',
+            'U:EMPLOYMENT:*:decision_making_work:*:*',
+            'U:EMPLOYMENT:*:applications:*:*',
+            'U:EMPLOYMENT:*:priority:*:*',
+            'U:EMPLOYMENT:*:access_requests:*:*',
+            'U:EMPLOYMENT:*:error_management:*:*',
+            'U:EMPLOYMENT:*:query_work:*:*',
+            'U:EMPLOYMENT:*:stf_24w_hearing_work:*:*',
+            'U:EMPLOYMENT:*:stf_24w_routine_work:*:*',
+            'U:EMPLOYMENT:*:stf_24w_decision_making_work:*:*',
+            'U:EMPLOYMENT:*:stf_24w_applications:*:*',
+            'U:EMPLOYMENT:*:stf_24w_upper_tribunal:*:*',
+            'U:IA:*:hearing_work:*:*',
+            'U:IA:*:upper_tribunal:*:*',
+            'U:IA:*:routine_work:*:*',
+            'U:IA:*:decision_making_work:*:*',
+            'U:IA:*:applications:*:*',
+            'U:IA:*:priority:*:*',
+            'U:IA:*:access_requests:*:*',
+            'U:IA:*:error_management:*:*',
+            'U:IA:*:query_work:*:*',
+            'U:IA:*:stf_24w_hearing_work:*:*',
+            'U:IA:*:stf_24w_routine_work:*:*',
+            'U:IA:*:stf_24w_decision_making_work:*:*',
+            'U:IA:*:stf_24w_applications:*:*',
+            'U:IA:*:stf_24w_upper_tribunal:*:*'
+        ]::TEXT[],
+        ARRAY[
+            'CIVIL:*:*:case-allocator:*:a:U:*',
+            'CIVIL:*:*:ctsc:*:a:U:*',
+            'CIVIL:*:*:hearing-manager:*:a:U:*',
+            'CIVIL:*:*:hearing-viewer:*:a:U:*',
+            'CIVIL:5:*:national-business-centre:*:a:U:*',
+            'CIVIL:*:*:senior-tribunal-caseworker:*:a:U:*',
+            'CIVIL:*:*:task-supervisor:*:a:U:*',
+            'CIVIL:*:*:tribunal-caseworker:*:a:U:*',
+            'EMPLOYMENT:*:*:case-allocator:*:a:U:*',
+            'EMPLOYMENT:*:*:ctsc:*:a:U:*',
+            'EMPLOYMENT:*:*:hearing-manager:*:a:U:*',
+            'EMPLOYMENT:*:*:hearing-viewer:*:a:U:*',
+            'EMPLOYMENT:*:*:senior-tribunal-caseworker:*:a:U:*',
+            'EMPLOYMENT:*:*:specific-access-approver-legal-ops:*:a:U:*',
+            'EMPLOYMENT:*:*:task-supervisor:*:a:U:*',
+            'EMPLOYMENT:5:*:tribunal-caseworker:*:a:U:*',
+            'IA:*:*:case-allocator:*:a:U:*',
+            'IA:*:*:ctsc:*:a:U:*',
+            'IA:*:*:hearing-manager:*:a:U:*',
+            'IA:*:*:hearing-viewer:*:a:U:*',
+            'IA:*:*:national-business-centre:*:a:U:*',
+            'IA:*:*:senior-tribunal-caseworker:*:a:U:*',
+            'IA:*:*:task-supervisor:*:a:U:*',
+            'IA:*:*:tribunal-caseworker:*:a:U:*'
+        ]::TEXT[]
+    ),
+    (
+        2,
+        'live-all-work-ia',
+        '{ASSIGNED,UNASSIGNED}'::TEXT[],
+        '{}'::TEXT[],
+        NULL,
+        0,
+        ARRAY[
+            'A:IA:*:*:*:*',
+            'U:IA:*:*:*:*'
+        ]::TEXT[],
+        ARRAY[
+            'IA:*:*:case-allocator:*:m:U:*',
+            'IA:*:*:ctsc:*:m:U:*',
+            'IA:*:*:hearing-manager:*:m:U:*',
+            'IA:*:*:hearing-viewer:*:m:U:*',
+            'IA:*:*:national-business-centre:*:m:U:*',
+            'IA:*:*:senior-tribunal-caseworker:*:m:U:*',
+            'IA:*:*:task-supervisor:*:m:U:*',
+            'IA:*:*:tribunal-caseworker:*:m:U:*'
+        ]::TEXT[]
+    )
+) AS scenarios(
+    scenario_no,
+    task_id,
+    states,
+    case_ids,
+    assignee,
+    expected_result_floor,
+    filter_signatures,
+    role_signatures
+);
