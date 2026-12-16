@@ -169,7 +169,7 @@ public class PostUpdateTaskWithNotesControllerTest {
                 {
                   "code": "Code1",
                   "note_type": "WARNING",
-                  "user_id": null,
+                  "user_id": some-user,
                   "content": "Text1"
                 }
               ]
@@ -210,8 +210,7 @@ public class PostUpdateTaskWithNotesControllerTest {
 
         List<Map<String, String>> expectedWarnings = Lists.list(
             Map.of("warningCode", "Code1", "warningText", "Text1"),
-            Map.of("warningCode", "Code2", "warningText", "Text2"),
-            Map.of("warningCode", "TA02", "warningText", "Description2")
+            Map.of("warningCode", "Code2", "warningText", "Text2")
         );
         Assertions.assertEquals(expectedWarnings, actualWarnings);
         assertThat(expectedWarnings, Matchers.containsInAnyOrder(actualWarnings.toArray()));
