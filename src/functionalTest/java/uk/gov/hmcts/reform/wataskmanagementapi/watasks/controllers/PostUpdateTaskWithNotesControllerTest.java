@@ -169,7 +169,6 @@ public class PostUpdateTaskWithNotesControllerTest {
                 {
                   "code": "Code1",
                   "note_type": "WARNING",
-                  "user_id": "some-user",
                   "content": "Text1"
                 }
               ]
