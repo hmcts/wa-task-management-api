@@ -153,6 +153,72 @@ public class PostUpdateTaskWithNotesControllerTest {
         authorizationProvider.deleteAccount(waCaseworkerCredentials.getAccount().getUsername());
     }
 
+    @Test
+    public void given_a_task_with_note_when_new_note_is_added_do_not_add_duplicate_notes_and_return_all_notes() {
+        TestAuthenticationCredentials waCaseworkerCredentials =
+            authorizationProvider.getNewTribunalCaseworker(EMAIL_PREFIX_R3_5);
+
+        TestVariables taskVariables = taskFunctionalTestsApiUtils.getCommon()
+            .setupWATaskWithWarningsAndRetrieveIds("processApplication", "process application");
+        String taskId = taskVariables.getTaskId();
+        taskFunctionalTestsInitiationUtils.awaitTaskInitiated(taskVariables);
+
+        String notesRequest =  """
+            {
+              "notes": [
+                {
+                  "code": "Code1",
+                  "note_type": "WARNING",
+                  "user_id": null,
+                  "content": "Text1"
+                }
+              ]
+            }
+            """;
+
+        Response result = taskFunctionalTestsApiUtils.getRestApiActions().post(
+            ENDPOINT_BEING_TESTED,
+            taskId,
+            notesRequest,
+            waCaseworkerCredentials.getHeaders()
+        );
+
+        result.then().assertThat().statusCode(HttpStatus.NO_CONTENT.value());
+
+        taskFunctionalTestsApiUtils.getCommon().setupWAOrganisationalRoleAssignmentWithCustomAttributes(
+            waCaseworkerCredentials.getHeaders(),
+            Map.of(
+                "primaryLocation", "765324",
+                "jurisdiction", "WA"
+            )
+        );
+        // validate the notes
+        result = taskFunctionalTestsApiUtils.getRestApiActions().get(
+            GET_TASK_ENDPOINT,
+            taskId,
+            waCaseworkerCredentials.getHeaders()
+        );
+
+        result.then().assertThat()
+            .statusCode(HttpStatus.OK.value())
+            .and().contentType(MediaType.APPLICATION_JSON_VALUE)
+            .and().body("task.id", equalTo(taskId))
+            .body("task.warnings", is(true));
+
+        final List<Map<String, String>> actualWarnings = result.jsonPath().getList(
+            "task.warning_list.values");
+
+        List<Map<String, String>> expectedWarnings = Lists.list(
+            Map.of("warningCode", "Code1", "warningText", "Text1"),
+            Map.of("warningCode", "Code2", "warningText", "Text2"),
+            Map.of("warningCode", "TA02", "warningText", "Description2")
+        );
+        Assertions.assertEquals(expectedWarnings, actualWarnings);
+        assertThat(expectedWarnings, Matchers.containsInAnyOrder(actualWarnings.toArray()));
+        taskFunctionalTestsApiUtils.getCommon().clearAllRoleAssignments(waCaseworkerCredentials.getHeaders());
+        authorizationProvider.deleteAccount(waCaseworkerCredentials.getAccount().getUsername());
+    }
+
     @NotNull
     private String addNotes() {
         return """

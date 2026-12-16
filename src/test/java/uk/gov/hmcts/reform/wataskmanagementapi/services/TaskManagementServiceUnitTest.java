@@ -2841,6 +2841,37 @@ class TaskManagementServiceUnitTest extends CamundaHelpers {
         }
 
         @Test
+        void should_not_save_duplicate_notes() {
+            NoteResource existingNote = new NoteResource(
+                "Warning Code",
+                "Warning",
+                "userId",
+                "Warning Description"
+            );
+            final NoteResource differentNote = new NoteResource(
+                "Different Code",
+                "Warning",
+                "userId",
+                "Different Description"
+            );
+            TaskResource taskResource = new TaskResource(
+                "taskId", "taskName", "taskType", CFTTaskState.ASSIGNED
+            );
+            taskResource.setNotes(new ArrayList<>(List.of(existingNote)));
+            when(cftTaskDatabaseService.findByIdAndObtainPessimisticWriteLock("taskId"))
+                .thenReturn(Optional.of(taskResource));
+            when(cftTaskDatabaseService.saveTask(taskResource)).thenReturn(taskResource);
+
+            taskManagementService.updateNotes(
+                "taskId",
+                new NotesRequest(List.of(existingNote, differentNote))
+            );
+
+            assertThat(taskResource.getNotes()).containsExactly(existingNote, differentNote);
+            verify(cftTaskDatabaseService).saveTask(taskResource);
+        }
+
+        @Test
         void should_throw_resource_not_found_exception_when_task_id_not_present() {
             when(cftTaskDatabaseService.findByIdAndObtainPessimisticWriteLock("taskId"))
                 .thenReturn(Optional.empty());
