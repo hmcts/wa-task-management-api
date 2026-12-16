@@ -34,7 +34,6 @@ public class TaskFunctionalTestsApiUtils {
     @Getter
     protected RestApiActions camundaApiActions;
 
-    protected RestApiActions workflowApiActions;
     protected RestApiActions launchDarklyActions;
 
     @Autowired
@@ -48,8 +47,6 @@ public class TaskFunctionalTestsApiUtils {
 
     @Value("${targets.camunda}")
     private String camundaUrl;
-    @Value("${targets.workflow}")
-    private String workflowUrl;
     @Value("${targets.instance}")
     private String testUrl;
     @Value("${launch_darkly.url}")
@@ -59,7 +56,6 @@ public class TaskFunctionalTestsApiUtils {
     public void setup() {
         restApiActions = new RestApiActions(testUrl, SNAKE_CASE).setUp();
         camundaApiActions = new RestApiActions(camundaUrl, LOWER_CAMEL_CASE).setUp();
-        workflowApiActions = new RestApiActions(workflowUrl, LOWER_CAMEL_CASE).setUp();
         assertions = new Assertions(camundaApiActions, restApiActions, authorizationProvider);
 
         launchDarklyActions = new RestApiActions(launchDarklyUrl, LOWER_CAMEL_CASE).setUp();
@@ -72,7 +68,6 @@ public class TaskFunctionalTestsApiUtils {
             restApiActions,
             authorizationProvider,
             ccdRetryableClient,
-            workflowApiActions,
             caseCreateCredentials
         );
 
@@ -82,8 +77,7 @@ public class TaskFunctionalTestsApiUtils {
             camundaApiActions,
             authorizationProvider,
             idamService,
-            roleAssignmentServiceApi,
-            workflowApiActions);
+            roleAssignmentServiceApi);
     }
 
 
