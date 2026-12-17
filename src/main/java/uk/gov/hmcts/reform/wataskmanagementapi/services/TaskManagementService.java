@@ -235,9 +235,6 @@ public class TaskManagementService {
      */
     @Transactional
     public void unclaimTask(String taskId, AccessControlResponse accessControlResponse) {
-        log.info("GP for {} and {} is {}", accessControlResponse.getUserInfo().getUid(),
-                 accessControlResponse.getUserInfo().getEmail()
-        );
         PermissionRequirements permissionsRequired = PermissionRequirementBuilder.builder()
             .buildSingleRequirementWithOr(UNCLAIM, UNASSIGN);
 
