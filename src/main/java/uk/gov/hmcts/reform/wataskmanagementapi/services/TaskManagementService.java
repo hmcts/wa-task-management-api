@@ -56,7 +56,9 @@ import uk.gov.hmcts.reform.wataskmanagementapi.services.utils.TaskMandatoryField
 
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -614,12 +616,12 @@ public class TaskManagementService {
         final TaskResource taskResource = findByIdAndObtainLock(taskId);
 
         final List<NoteResource> noteResources = notesRequest.getNoteResource();
-
-        if (taskResource.getNotes() == null) {
-            taskResource.setNotes(noteResources);
-        } else {
-            noteResources.forEach(noteResource -> taskResource.getNotes().add(noteResource));
+        final Set<NoteResource> uniqueNotes = new LinkedHashSet<>();
+        if (taskResource.getNotes() != null) {
+            uniqueNotes.addAll(taskResource.getNotes());
         }
+        uniqueNotes.addAll(noteResources);
+        taskResource.setNotes(new ArrayList<>(uniqueNotes));
         taskResource.setHasWarnings(true);
         setSystemUserTaskActionAttributes(taskResource, ADD_WARNING);
         return cftTaskDatabaseService.saveTask(taskResource);
