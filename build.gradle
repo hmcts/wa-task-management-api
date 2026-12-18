@@ -504,10 +504,10 @@ runAndPublishConsumerPactTests.finalizedBy pactPublish
 
 pact {
   broker {
-    pactBrokerUrl = System.getenv("PACT_BROKER_FULL_URL") ?: 'http://localhost:80'
+    pactBrokerUrl = System.getenv("PACT_BROKER_FULL_URL") ?: 'http://localhost:9292'
   }
   publish {
-    pactBrokerUrl = System.getenv("PACT_BROKER_FULL_URL") ?: 'http://localhost:80'
+    pactBrokerUrl = System.getenv("PACT_BROKER_FULL_URL") ?: 'http://localhost:9292'
     pactDirectory = 'build/pacts'
     tags = [System.getenv("PACT_BRANCH_NAME") ?: 'Dev']
     version = project.pacticipantVersion
@@ -515,8 +515,35 @@ pact {
   }
 }
 
-pactPublish {
+tasks.named('pactPublish') { publishTask ->
   pactPublish = project.pact.publish
+  doFirst {
+    def effectiveBroker = publishTask.broker.getOrNull() ?: publishTask.pactPublish.get()
+    if (!isPactPublishingAllowed(effectiveBroker.pactBrokerUrl)) {
+      throw new GradleException('Publishing consumer Pacts to a remote Broker is restricted to Jenkins. ' +
+        'Use a local Broker on localhost port 9292 for local publication.')
+    }
+  }
+}
+
+// Temporary accident-prevention policy; replace with centrally enforced Broker authorisation.
+boolean isPactPublishingAllowed(String brokerUrl, Map environment = System.getenv()) {
+  if (!brokerUrl?.trim()) {
+    return false
+  }
+  URI broker
+  try {
+    broker = new URI(brokerUrl)
+  } catch (IllegalArgumentException | URISyntaxException ignored) {
+    return false
+  }
+  if (!(broker.scheme in ['http', 'https']) || !broker.host || broker.userInfo || broker.query || broker.fragment) {
+    return false
+  }
+  def runningInJenkins = ['BUILD_URL', 'JOB_NAME', 'BUILD_NUMBER'].every { environment[it]?.trim() }
+  def localBroker = broker.scheme == 'http' && broker.host in ['localhost', '127.0.0.1'] &&
+    broker.port == 9292 && broker.path in ['', '/']
+  return runningInJenkins || localBroker
 }
 
 task contract(type: Test) {
