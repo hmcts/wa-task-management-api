@@ -57,6 +57,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -273,14 +274,17 @@ class PostTaskCompleteByIdControllerTest {
                 )
                 .andExpect(status().isNoContent());
 
-            Optional<TaskResource> taskResource = cftTaskDatabaseService.findByIdOnly(taskId);
+            await()
+                .untilAsserted(() -> {
+                    Optional<TaskResource> taskResource = cftTaskDatabaseService.findByIdOnly(taskId);
 
-            assertTrue(taskResource.isPresent());
-            assertEquals(COMPLETED, taskResource.get().getState());
-            assertEquals(IDAM_USER_ID, taskResource.get().getAssignee());
-            assertNotNull(taskResource.get().getLastUpdatedTimestamp());
-            assertEquals(IDAM_USER_ID, taskResource.get().getLastUpdatedUser());
-            assertEquals(TaskAction.COMPLETED.getValue(), taskResource.get().getLastUpdatedAction());
+                    assertTrue(taskResource.isPresent());
+                    assertEquals(COMPLETED, taskResource.get().getState());
+                    assertEquals(IDAM_USER_ID, taskResource.get().getAssignee());
+                    assertNotNull(taskResource.get().getLastUpdatedTimestamp());
+                    assertEquals(IDAM_USER_ID, taskResource.get().getLastUpdatedUser());
+                    assertEquals(TaskAction.COMPLETED.getValue(), taskResource.get().getLastUpdatedAction());
+                });
         }
 
         @Test
