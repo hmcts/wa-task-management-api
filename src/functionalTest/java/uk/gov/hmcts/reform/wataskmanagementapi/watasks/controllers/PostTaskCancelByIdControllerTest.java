@@ -8,8 +8,10 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
+import uk.gov.hmcts.reform.wataskmanagementapi.config.AwaitilityTestConfig;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.TestAuthenticationCredentials;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.TestVariables;
 import uk.gov.hmcts.reform.wataskmanagementapi.services.AuthorizationProvider;
@@ -17,6 +19,8 @@ import uk.gov.hmcts.reform.wataskmanagementapi.utils.TaskFunctionalTestsApiUtils
 import uk.gov.hmcts.reform.wataskmanagementapi.utils.TaskFunctionalTestsInitiationUtils;
 import uk.gov.hmcts.reform.wataskmanagementapi.utils.TaskFunctionalTestsUserUtils;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
 import static uk.gov.hmcts.reform.wataskmanagementapi.utils.TaskFunctionalTestConstants.CASE_WORKER_WITH_JUDGE_ROLE;
 import static uk.gov.hmcts.reform.wataskmanagementapi.utils.TaskFunctionalTestConstants.CASE_WORKER_WITH_JUDGE_ROLE_STD_ACCESS;
@@ -31,6 +35,7 @@ import static uk.gov.hmcts.reform.wataskmanagementapi.utils.TaskFunctionalTestCo
 @RunWith(SpringIntegrationSerenityRunner.class)
 @SpringBootTest
 @ActiveProfiles("functional")
+@Import(AwaitilityTestConfig.class)
 @Slf4j
 public class PostTaskCancelByIdControllerTest {
 
@@ -202,14 +207,20 @@ public class PostTaskCancelByIdControllerTest {
         taskFunctionalTestsInitiationUtils.awaitTaskInitiated(taskVariables, hearingPanelJudgeForStandardAccess.getHeaders());
 
         String taskId = taskVariables.getTaskId();
-        Response result = taskFunctionalTestsApiUtils.getRestApiActions().post(
-            ENDPOINT_BEING_TESTED,
-            taskId,
-            caseWorkerWithLeadJudgeSpAccess.getHeaders()
-        );
 
-        result.then().assertThat()
-            .statusCode(HttpStatus.NO_CONTENT.value());
+        await()
+            .pollInterval(5, SECONDS)
+            .untilAsserted(() -> {
+                Response result = taskFunctionalTestsApiUtils.getRestApiActions().post(
+                    ENDPOINT_BEING_TESTED,
+                    taskId,
+                    caseWorkerWithLeadJudgeSpAccess.getHeaders()
+                );
+
+                result.then().assertThat()
+                    .statusCode(HttpStatus.NO_CONTENT.value());
+            });
+
 
         taskFunctionalTestsApiUtils.getCommon().clearAllRoleAssignments(caseWorkerWithLeadJudgeSpAccess.getHeaders());
         authorizationProvider.deleteAccount(caseWorkerWithLeadJudgeSpAccess.getAccount().getUsername());

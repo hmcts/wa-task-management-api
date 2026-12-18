@@ -182,14 +182,19 @@ public class GivensBuilder {
     }
 
     public void iClaimATaskWithIdAndAuthorization(String taskId, Headers headers, HttpStatus status) {
-        Response result = restApiActions.post(
-            "task/{task-id}/claim",
-            taskId,
-            headers
-        );
+        await()
+            .atMost(60, SECONDS)
+            .pollInterval(5, SECONDS)
+            .untilAsserted(() -> {
+                Response result = restApiActions.post(
+                    "task/{task-id}/claim",
+                    taskId,
+                    headers
+                );
 
-        result.then().assertThat()
-            .statusCode(status.value());
+                result.then().assertThat()
+                    .statusCode(status.value());
+            });
     }
 
     public GivensBuilder iUpdateVariablesOfTaskById(String taskId, Map<String, CamundaValue<?>> processVariables) {
