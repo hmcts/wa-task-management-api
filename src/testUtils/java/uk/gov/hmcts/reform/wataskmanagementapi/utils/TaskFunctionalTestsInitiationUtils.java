@@ -121,6 +121,7 @@ public class TaskFunctionalTestsInitiationUtils {
     public void awaitTaskInitiated(TestVariables testVariables,
                                    Headers headers,
                                    Consumer<Response> assertConsumer) {
+        // Camunda initiates the task on creation. Wait until the API returns it.
         await().untilAsserted(() -> {
             Response response = taskFunctionalTestsApiUtils.getRestApiActions().get(
                 TASK_GET_ENDPOINT,

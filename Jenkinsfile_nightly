@@ -76,7 +76,6 @@ withNightlyPipeline(type, product, component) {
   env.PACT_BROKER_SCHEME = "https"
   env.CCD_GW_URL = "https://gateway-ccd.aat.platform.hmcts.net"
   env.MAX_FT_TESTS_PARALLEL_FORKS = 3
-  env.INITIATION_JOB_RUNNING = false
 
 
   enableSecurityScan()
