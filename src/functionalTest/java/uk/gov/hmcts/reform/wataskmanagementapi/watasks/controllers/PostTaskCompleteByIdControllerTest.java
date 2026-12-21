@@ -29,6 +29,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
@@ -283,31 +285,39 @@ public class PostTaskCompleteByIdControllerTest {
             HttpStatus.NO_CONTENT
         );
 
-        //S2S service name is wa_task_management_api
-
-        CompleteTaskRequest completeTaskRequest = new CompleteTaskRequest(
-            new CompletionOptions(false));
-        Response result =  taskFunctionalTestsApiUtils.getRestApiActions().post(
-            ENDPOINT_BEING_TESTED,
-            taskId,
-            completeTaskRequest,
-            caseWorkerWithWAOrgRoles3.getHeaders()
-        );
-
         UserInfo userInfo = idamService.getUserInfo(caseWorkerWithWAOrgRoles2.getHeaders().getValue(AUTHORIZATION));
 
-        result.then().assertThat()
-            .statusCode(HttpStatus.FORBIDDEN.value())
-            .and()
-            .contentType(APPLICATION_JSON_VALUE)
-            .body("timestamp", lessThanOrEqualTo(ZonedDateTime.now().plusSeconds(60)
-                                                     .format(DateTimeFormatter.ofPattern(DATE_TIME_FORMAT))))
-            .body("error", equalTo(HttpStatus.FORBIDDEN.getReasonPhrase()))
-            .body("status", equalTo(HttpStatus.FORBIDDEN.value()))
-            .body("message", equalTo(String.format(
-                LOG_MSG_COULD_NOT_COMPLETE_TASK_WITH_ID_ASSIGNED_TO_OTHER_USER,
-                taskId, userInfo.getUid()
-            )));
+        await()
+            .pollInterval(5, SECONDS)
+            .untilAsserted(() -> {
+                //S2S service name is wa_task_management_api
+
+                CompleteTaskRequest completeTaskRequest = new CompleteTaskRequest(
+                    new CompletionOptions(false));
+                Response result = taskFunctionalTestsApiUtils.getRestApiActions().post(
+                    ENDPOINT_BEING_TESTED,
+                    taskId,
+                    completeTaskRequest,
+                    caseWorkerWithWAOrgRoles3.getHeaders()
+                );
+
+                result.then().assertThat()
+                    .statusCode(HttpStatus.FORBIDDEN.value())
+                    .and()
+                    .contentType(APPLICATION_JSON_VALUE)
+                    .body(
+                        "timestamp", lessThanOrEqualTo(ZonedDateTime.now().plusSeconds(60)
+                                                           .format(DateTimeFormatter.ofPattern(DATE_TIME_FORMAT)))
+                    )
+                    .body("error", equalTo(HttpStatus.FORBIDDEN.getReasonPhrase()))
+                    .body("status", equalTo(HttpStatus.FORBIDDEN.value()))
+                    .body(
+                        "message", equalTo(String.format(
+                            LOG_MSG_COULD_NOT_COMPLETE_TASK_WITH_ID_ASSIGNED_TO_OTHER_USER,
+                            taskId, userInfo.getUid()
+                        ))
+                );
+            });
 
         taskFunctionalTestsApiUtils.getCommon().cleanUpTask(taskId);
 
