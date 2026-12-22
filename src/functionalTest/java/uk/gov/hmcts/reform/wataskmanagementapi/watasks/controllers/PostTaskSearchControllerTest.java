@@ -33,6 +33,7 @@ import java.util.UUID;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.CoreMatchers.hasItem;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.notNullValue;
@@ -430,47 +431,53 @@ public class PostTaskSearchControllerTest {
             new SearchParameterList(CASE_ID, SearchOperator.IN, caseIds)
         ));
 
-        Response result = taskFunctionalTestsApiUtils.getRestApiActions().post(
-            ENDPOINT_BEING_TESTED + "?first_result=0&max_results=10",
-            searchTaskRequest,
-            userWithCFTCtscRole.getHeaders()
-        );
+        await()
+            .untilAsserted(() -> {
 
-        result.then().assertThat()
-            .statusCode(HttpStatus.OK.value())
-            .body("tasks.size()", lessThanOrEqualTo(10)) //Default max results
-            .body("tasks.id", everyItem(notNullValue()))
-            .body("tasks.id", hasItem(is(in(taskIds))))
-            .body("tasks.name", everyItem(equalTo("Review Appeal Skeleton Argument")))
-            .body("tasks.type", everyItem(equalTo("reviewAppealSkeletonArgument")))
-            .body("tasks.task_state", everyItem(equalTo("unassigned")))
-            .body("tasks.task_system", everyItem(equalTo("SELF")))
-            .body("tasks.security_classification", everyItem(equalTo("PUBLIC")))
-            .body("tasks.task_title", everyItem(equalTo("Review Appeal Skeleton Argument")))
-            .body("tasks.created_date", everyItem(notNullValue()))
-            .body("tasks.due_date", everyItem(notNullValue()))
-            .body("tasks.location_name", everyItem(equalTo("Taylor House")))
-            .body("tasks.location", everyItem(equalTo("765324")))
-            .body("tasks.execution_type", everyItem(equalTo("Case Management Task")))
-            .body("tasks.jurisdiction", everyItem(equalTo("WA")))
-            .body("tasks.region", everyItem(equalTo("1")))
-            .body("tasks.case_type_id", everyItem(equalTo("WaCaseType")))
-            .body("tasks.case_id", hasItem(is(in(caseIds))))
-            .body("tasks.case_category", everyItem(equalTo("Protection")))
-            .body("tasks.case_name", everyItem(equalTo("Bob Smith")))
-            .body("tasks.auto_assigned", everyItem(equalTo(false)))
-            .body("tasks.warnings", everyItem(equalTo(false)))
-            .body("tasks.case_management_category", everyItem(equalTo("Protection")))
-            .body("tasks.work_type_id", everyItem(equalTo("hearing_work")))
-            .body("tasks.permissions.values", everyItem(equalToObject(List.of("Read", "Own", "Cancel"))))
-            .body("tasks.description", everyItem(equalTo("[Request respondent review](/case/WA/WaCaseType"
-                                                         + "/${[CASE_REFERENCE]}/trigger/requestRespondentReview)<br />"
-                                                         + "[Request case edit](/case/WA/WaCaseType/${[CASE_REFERENCE]}"
-                                                         + "/trigger/requestCaseEdit)")))
-            .body("tasks.role_category", everyItem(equalTo("CTSC")))
-            .body("tasks.minor_priority", everyItem(equalTo(500)))
-            .body("tasks.major_priority", everyItem(equalTo(5000)))
-            .body("total_records", equalTo(1));
+                Response result = taskFunctionalTestsApiUtils.getRestApiActions().post(
+                    ENDPOINT_BEING_TESTED + "?first_result=0&max_results=10",
+                    searchTaskRequest,
+                    userWithCFTCtscRole.getHeaders()
+                );
+
+                result.then().assertThat()
+                    .statusCode(HttpStatus.OK.value())
+                    .body("tasks.size()", lessThanOrEqualTo(10)) //Default max results
+                    .body("tasks.id", everyItem(notNullValue()))
+                    .body("tasks.id", hasItem(is(in(taskIds))))
+                    .body("tasks.name", everyItem(equalTo("Review Appeal Skeleton Argument")))
+                    .body("tasks.type", everyItem(equalTo("reviewAppealSkeletonArgument")))
+                    .body("tasks.task_state", everyItem(equalTo("unassigned")))
+                    .body("tasks.task_system", everyItem(equalTo("SELF")))
+                    .body("tasks.security_classification", everyItem(equalTo("PUBLIC")))
+                    .body("tasks.task_title", everyItem(equalTo("Review Appeal Skeleton Argument")))
+                    .body("tasks.created_date", everyItem(notNullValue()))
+                    .body("tasks.due_date", everyItem(notNullValue()))
+                    .body("tasks.location_name", everyItem(equalTo("Taylor House")))
+                    .body("tasks.location", everyItem(equalTo("765324")))
+                    .body("tasks.execution_type", everyItem(equalTo("Case Management Task")))
+                    .body("tasks.jurisdiction", everyItem(equalTo("WA")))
+                    .body("tasks.region", everyItem(equalTo("1")))
+                    .body("tasks.case_type_id", everyItem(equalTo("WaCaseType")))
+                    .body("tasks.case_id", hasItem(is(in(caseIds))))
+                    .body("tasks.case_category", everyItem(equalTo("Protection")))
+                    .body("tasks.case_name", everyItem(equalTo("Bob Smith")))
+                    .body("tasks.auto_assigned", everyItem(equalTo(false)))
+                    .body("tasks.warnings", everyItem(equalTo(false)))
+                    .body("tasks.case_management_category", everyItem(equalTo("Protection")))
+                    .body("tasks.work_type_id", everyItem(equalTo("hearing_work")))
+                    .body("tasks.permissions.values", everyItem(equalToObject(List.of("Read", "Own", "Cancel"))))
+                    .body("tasks.description", everyItem(equalTo("[Request respondent review](/case/WA/WaCaseType"
+                                                                     + "/${[CASE_REFERENCE]}/trigger/requestRespondentReview)<br />"
+                                                                     + "[Request case edit](/case/WA/WaCaseType/${[CASE_REFERENCE]}"
+                                                                     + "/trigger/requestCaseEdit)")))
+                    .body("tasks.role_category", everyItem(equalTo("CTSC")))
+                    .body("tasks.minor_priority", everyItem(equalTo(500)))
+                    .body("tasks.major_priority", everyItem(equalTo(5000)))
+                    .body("total_records", equalTo(1));
+            });
+
+
 
         tasksCreated
             .forEach(task -> taskFunctionalTestsApiUtils.getCommon().cleanUpTask(task.getTaskId()));
@@ -595,55 +602,59 @@ public class PostTaskSearchControllerTest {
             )
         );
 
-        Response result = taskFunctionalTestsApiUtils.getRestApiActions().post(
-            ENDPOINT_BEING_TESTED
-                + "?first_result=0&max_results=10",
-            searchTaskRequest,
-            ginIndexCaseWorkerWithJudgeRole.getHeaders()
-        );
+        await()
+            .untilAsserted(() -> {
 
-        result.then().assertThat()
-            .statusCode(HttpStatus.OK.value())
-            .body("tasks.size()", lessThanOrEqualTo(10)) //Default max results
-            .body("tasks.id", everyItem(notNullValue()))
-            .body("tasks.id", hasItem(is(in(taskIds))))
-            .body("tasks.name", everyItem(equalTo("process application")))
-            .body("tasks.type", everyItem(equalTo("processApplication")))
-            .body("tasks.task_state", everyItem(equalTo("unassigned")))
-            .body("tasks.task_system", everyItem(equalTo("SELF")))
-            .body("tasks.security_classification", everyItem(equalTo("PUBLIC")))
-            .body("tasks.task_title", everyItem(equalTo("process application")))
-            .body("tasks.created_date", everyItem(notNullValue()))
-            .body("tasks.due_date", everyItem(notNullValue()))
-            .body("tasks.location_name", everyItem(equalTo("Taylor House")))
-            .body("tasks.location", everyItem(equalTo("765324")))
-            .body("tasks.execution_type", everyItem(equalTo("Case Management Task")))
-            .body("tasks.jurisdiction", everyItem(equalTo("WA")))
-            .body("tasks.region", everyItem(equalTo("1")))
-            .body("tasks.case_type_id", everyItem(equalTo("WaCaseType")))
-            .body("tasks.case_id", hasItem(is(in(caseIds))))
-            .body("tasks.case_category", everyItem(equalTo("Protection")))
-            .body("tasks.case_name", everyItem(equalTo("Bob Smith")))
-            .body("tasks.auto_assigned", everyItem(equalTo(false)))
-            .body("tasks.warnings", everyItem(equalTo(false)))
-            .body("tasks.case_management_category", everyItem(equalTo("Protection")))
-            .body("tasks.work_type_id", everyItem(equalTo("hearing_work")))
-            .body("tasks.permissions.values", everyItem(equalToObject(List.of("Manage", "Complete", "Assign", "Unassign"))))
-            .body("tasks.description", everyItem(equalTo("[Decide an application](/case/WA/WaCaseType/${[CASE_REFERENCE]}/"
-                                                         + "trigger/decideAnApplication)")))
-            .body("tasks.role_category", everyItem(equalTo("LEGAL_OPERATIONS")))
-            .body("tasks.next_hearing_id", everyItem(equalTo("next-hearing-id")))
-            .body("tasks.next_hearing_date", everyItem(notNullValue()))
-            .body("tasks.additional_properties", everyItem(equalToObject(Map.of(
-                "key1", "value1",
-                "key2", "value2",
-                "key3", "value3",
-                "key4", "value4"
-            ))))
-            .body("tasks.priority_date", everyItem(notNullValue()))
-            .body("tasks.minor_priority", everyItem(equalTo(500)))
-            .body("tasks.major_priority", everyItem(equalTo(1000)))
-            .body("total_records", equalTo(2));
+                Response result = taskFunctionalTestsApiUtils.getRestApiActions().post(
+                    ENDPOINT_BEING_TESTED
+                        + "?first_result=0&max_results=10",
+                    searchTaskRequest,
+                    ginIndexCaseWorkerWithJudgeRole.getHeaders()
+                );
+
+                result.then().assertThat()
+                    .statusCode(HttpStatus.OK.value())
+                    .body("tasks.size()", lessThanOrEqualTo(10)) //Default max results
+                    .body("tasks.id", everyItem(notNullValue()))
+                    .body("tasks.id", hasItem(is(in(taskIds))))
+                    .body("tasks.name", everyItem(equalTo("process application")))
+                    .body("tasks.type", everyItem(equalTo("processApplication")))
+                    .body("tasks.task_state", everyItem(equalTo("unassigned")))
+                    .body("tasks.task_system", everyItem(equalTo("SELF")))
+                    .body("tasks.security_classification", everyItem(equalTo("PUBLIC")))
+                    .body("tasks.task_title", everyItem(equalTo("process application")))
+                    .body("tasks.created_date", everyItem(notNullValue()))
+                    .body("tasks.due_date", everyItem(notNullValue()))
+                    .body("tasks.location_name", everyItem(equalTo("Taylor House")))
+                    .body("tasks.location", everyItem(equalTo("765324")))
+                    .body("tasks.execution_type", everyItem(equalTo("Case Management Task")))
+                    .body("tasks.jurisdiction", everyItem(equalTo("WA")))
+                    .body("tasks.region", everyItem(equalTo("1")))
+                    .body("tasks.case_type_id", everyItem(equalTo("WaCaseType")))
+                    .body("tasks.case_id", hasItem(is(in(caseIds))))
+                    .body("tasks.case_category", everyItem(equalTo("Protection")))
+                    .body("tasks.case_name", everyItem(equalTo("Bob Smith")))
+                    .body("tasks.auto_assigned", everyItem(equalTo(false)))
+                    .body("tasks.warnings", everyItem(equalTo(false)))
+                    .body("tasks.case_management_category", everyItem(equalTo("Protection")))
+                    .body("tasks.work_type_id", everyItem(equalTo("hearing_work")))
+                    .body("tasks.permissions.values", everyItem(equalToObject(List.of("Manage", "Complete", "Assign", "Unassign"))))
+                    .body("tasks.description", everyItem(equalTo("[Decide an application](/case/WA/WaCaseType/${[CASE_REFERENCE]}/"
+                                                                     + "trigger/decideAnApplication)")))
+                    .body("tasks.role_category", everyItem(equalTo("LEGAL_OPERATIONS")))
+                    .body("tasks.next_hearing_id", everyItem(equalTo("next-hearing-id")))
+                    .body("tasks.next_hearing_date", everyItem(notNullValue()))
+                    .body("tasks.additional_properties", everyItem(equalToObject(Map.of(
+                        "key1", "value1",
+                        "key2", "value2",
+                        "key3", "value3",
+                        "key4", "value4"
+                    ))))
+                    .body("tasks.priority_date", everyItem(notNullValue()))
+                    .body("tasks.minor_priority", everyItem(equalTo(500)))
+                    .body("tasks.major_priority", everyItem(equalTo(1000)))
+                    .body("total_records", equalTo(2));
+            });
 
         tasksCreated
             .forEach(task -> taskFunctionalTestsApiUtils.getCommon().cleanUpTask(task.getTaskId()));
@@ -956,19 +967,22 @@ public class PostTaskSearchControllerTest {
             new SearchParameterList(CASE_ID, SearchOperator.IN, caseIds)
         ));
 
-        Response result = taskFunctionalTestsApiUtils.getRestApiActions().post(
-            ENDPOINT_BEING_TESTED + "?first_result=0&max_results=10",
-            searchTaskRequest,
-            ginIndexCaseworkerCredentials.getHeaders()
-        );
+        await()
+            .untilAsserted(() -> {
+                Response result = taskFunctionalTestsApiUtils.getRestApiActions().post(
+                    ENDPOINT_BEING_TESTED + "?first_result=0&max_results=10",
+                    searchTaskRequest,
+                    ginIndexCaseworkerCredentials.getHeaders()
+                );
 
-        result.then().assertThat()
-            .statusCode(HttpStatus.OK.value())
-            .body("tasks.size()", lessThanOrEqualTo(10))
-            .body("tasks.id", everyItem(notNullValue()))
-            .body("tasks.id", hasItem(is(in(taskIds))))
-            .body("tasks.role_category", everyItem(equalTo("ENFORCEMENT")))
-            .body("total_records", equalTo(1));
+                result.then().assertThat()
+                    .statusCode(HttpStatus.OK.value())
+                    .body("tasks.size()", lessThanOrEqualTo(10))
+                    .body("tasks.id", everyItem(notNullValue()))
+                    .body("tasks.id", hasItem(is(in(taskIds))))
+                    .body("tasks.role_category", everyItem(equalTo("ENFORCEMENT")))
+                    .body("total_records", equalTo(1));
+            });
 
         tasksCreated
             .forEach(task -> taskFunctionalTestsApiUtils.getCommon().cleanUpTask(task.getTaskId()));

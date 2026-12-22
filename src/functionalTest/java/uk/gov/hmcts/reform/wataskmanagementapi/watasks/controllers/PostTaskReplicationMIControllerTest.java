@@ -34,6 +34,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.CoreMatchers.nullValue;
@@ -1632,14 +1633,19 @@ public class PostTaskReplicationMIControllerTest {
         taskFunctionalTestsApiUtils.getCommon().setupLeadJudgeForSpecificAccess(
             tribCaseworkerWithWorkTypes.getHeaders(), taskVariables.getCaseId(), WA_JURISDICTION);
 
-        Response result = taskFunctionalTestsApiUtils.getRestApiActions().post(
-            ENDPOINT_BEING_TESTED_CANCEL + "?cancellation_process=" + "EXUI_USER_CANCELLATION",
-            taskId,
-            tribCaseworkerWithWorkTypes.getHeaders()
-        );
+        await()
+            .pollInterval(5, SECONDS)
+            .untilAsserted(() -> {
 
-        result.then().assertThat()
-            .statusCode(HttpStatus.NO_CONTENT.value());
+                Response result = taskFunctionalTestsApiUtils.getRestApiActions().post(
+                    ENDPOINT_BEING_TESTED_CANCEL + "?cancellation_process=" + "EXUI_USER_CANCELLATION",
+                    taskId,
+                    tribCaseworkerWithWorkTypes.getHeaders()
+                );
+
+                result.then().assertThat()
+                    .statusCode(HttpStatus.NO_CONTENT.value());
+            });
 
         TerminateTaskRequest terminateTaskRequest = new TerminateTaskRequest(
             new TerminateInfo("deleted")
