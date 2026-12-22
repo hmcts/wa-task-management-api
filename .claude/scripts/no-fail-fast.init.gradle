@@ -1,0 +1,16 @@
+// build.gradle sets failFast = true on the test and integration tasks, so the first failing test
+// stops the run and hides the results of everything after it.
+//
+// This init script switches that off for one invocation, without touching build.gradle, so a run
+// reports every failure at once:
+//
+//   ./gradlew integration --init-script .claude/scripts/no-fail-fast.init.gradle
+//
+// The build still fails if any test fails.
+allprojects {
+    afterEvaluate {
+        tasks.withType(Test).configureEach {
+            failFast = false
+        }
+    }
+}

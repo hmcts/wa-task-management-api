@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew check *)",
+      "Bash(./gradlew test *)",
+      "Bash(./gradlew integration *)",
+      "Bash(./gradlew compileJava *)",
+      "Bash(./gradlew compileTestJava *)",
+      "Bash(./gradlew compileIntegrationTestJava *)",
+      "Bash(./gradlew compileFunctionalTestJava *)",
+      "Bash(./gradlew compileContractTestJava *)",
+      "Bash(./gradlew checkstyleMain *)",
+      "Bash(./gradlew checkstyleTest *)",
+      "Bash(./gradlew checkstyleIntegrationTest *)",
+      "Bash(./gradlew pmdMain *)",
+      "Bash(./gradlew jacocoTestReport *)",
+      "Bash(./gradlew dependencies *)",
+      "Bash(./gradlew dependencyInsight *)",
+      "Bash(./gradlew dependencyUpdates *)",
+      "Bash(./gradlew tasks *)",
+      "Bash(.claude/scripts/next-migration.sh)",
+      "Bash(.claude/scripts/sql-object-history.sh *)",
+      "Bash(.claude/scripts/gradle-summary.sh *)",
+      "Bash(.claude/scripts/coverage-for-changed.sh *)"
+    ],
+    "ask": [
+      "Bash(./gradlew *functional*)",
+      "Bash(./gradlew *smoke*)",
+      "Bash(./gradlew tests*)",
+      "Bash(./gradlew * tests*)",
+      "Bash(./gradlew *pactPublish*)",
+      "Bash(./gradlew *runAndPublishConsumerPactTests*)",
+      "Bash(./gradlew *runProviderPactVerification*)",
+      "Bash(./gradlew *pactVerify*)",
+      "Bash(./gradlew *sonar*)",
+      "Bash(./gradlew *fortifyScan*)",
+      "Bash(./gradlew *flyway*)"
+    ],
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push * --force*)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-flyway-migrations.sh",
+            "timeout": 15,
+            "statusMessage": "Checking Flyway migration rules"
+          }
+        ]
+      }
+    ]
+  }
+}

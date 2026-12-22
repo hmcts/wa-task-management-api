@@ -25,3 +25,8 @@ bin/main/application.yaml
 /pacts/
 /bin/*
 !/bin/deploy-preview-camunda-definitions.sh
+
+### Claude Code (personal, not shared) ###
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
