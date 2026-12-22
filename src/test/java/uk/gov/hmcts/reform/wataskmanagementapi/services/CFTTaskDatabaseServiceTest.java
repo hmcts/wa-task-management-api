@@ -1,9 +1,12 @@
 package uk.gov.hmcts.reform.wataskmanagementapi.services;
 
 import jakarta.persistence.LockTimeoutException;
+import jakarta.persistence.PersistenceException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -11,7 +14,9 @@ import org.springframework.data.domain.Sort;
 import uk.gov.hmcts.reform.wataskmanagementapi.auth.access.entities.AccessControlResponse;
 import uk.gov.hmcts.reform.wataskmanagementapi.auth.role.entities.RoleAssignment;
 import uk.gov.hmcts.reform.wataskmanagementapi.auth.role.entities.enums.Classification;
+import uk.gov.hmcts.reform.wataskmanagementapi.config.LaunchDarklyFeatureFlagProvider;
 import uk.gov.hmcts.reform.wataskmanagementapi.controllers.response.GetTasksResponse;
+import uk.gov.hmcts.reform.wataskmanagementapi.domain.search.RequestContext;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.search.SearchRequest;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.search.SortField;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.search.SortOrder;
@@ -19,6 +24,7 @@ import uk.gov.hmcts.reform.wataskmanagementapi.domain.search.SortingParameter;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.task.Task;
 import uk.gov.hmcts.reform.wataskmanagementapi.entity.TaskResource;
 import uk.gov.hmcts.reform.wataskmanagementapi.repository.TaskResourceRepository;
+import uk.gov.hmcts.reform.wataskmanagementapi.repository.TaskSearchPage;
 
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -29,12 +35,14 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -42,6 +50,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -50,6 +59,7 @@ import static uk.gov.hmcts.reform.wataskmanagementapi.cft.enums.CFTTaskState.ASS
 import static uk.gov.hmcts.reform.wataskmanagementapi.cft.enums.CFTTaskState.UNASSIGNED;
 import static uk.gov.hmcts.reform.wataskmanagementapi.cft.query.RoleAssignmentTestUtils.roleAssignmentWithStandardGrantType;
 import static uk.gov.hmcts.reform.wataskmanagementapi.cft.query.RoleAssignmentTestUtils.roleAssignmentWithoutAttributes;
+import static uk.gov.hmcts.reform.wataskmanagementapi.config.features.FeatureFlag.WA_TASK_SEARCH_BUCKETED_INDEX;
 import static uk.gov.hmcts.reform.wataskmanagementapi.domain.camunda.CamundaVariableDefinition.CASE_NAME;
 import static uk.gov.hmcts.reform.wataskmanagementapi.domain.camunda.CamundaVariableDefinition.MAJOR_PRIORITY;
 import static uk.gov.hmcts.reform.wataskmanagementapi.domain.camunda.CamundaVariableDefinition.MINOR_PRIORITY;
@@ -60,17 +70,27 @@ import static uk.gov.hmcts.reform.wataskmanagementapi.domain.camunda.CamundaVari
 @SuppressWarnings("unchecked")
 class CFTTaskDatabaseServiceTest {
 
+    private static final SearchRequest SEARCH_REQUEST = SearchRequest.builder()
+        .jurisdictions(List.of("IA"))
+        .locations(List.of("765324"))
+        .build();
+    private static final Set<String> FILTER_SIGNATURE = Set.of("*:IA:*:*:*:765324");
+    private static final Set<String> ROLE_SIGNATURE = Set.of("*:*:*:hmcts-judiciary:*:r:U:*");
+
     @Mock
     TaskResourceRepository taskResourceRepository;
     @Mock
     CFTTaskMapper cftTaskMapper;
+    @Mock
+    LaunchDarklyFeatureFlagProvider launchDarklyFeatureFlagProvider;
 
     private CFTTaskDatabaseService cftTaskDatabaseService;
     private String taskId;
 
     @BeforeEach
     void setUp() {
-        cftTaskDatabaseService = new CFTTaskDatabaseService(taskResourceRepository, cftTaskMapper);
+        cftTaskDatabaseService = new CFTTaskDatabaseService(
+            taskResourceRepository, cftTaskMapper, launchDarklyFeatureFlagProvider);
 
         taskId = UUID.randomUUID().toString();
     }
@@ -433,6 +453,108 @@ class CFTTaskDatabaseServiceTest {
     }
 
     @Test
+    void should_search_using_search_index_when_bucketed_index_feature_flag_is_off() {
+        givenBucketedSearchIndexFeatureFlagIs(false);
+        when(taskResourceRepository.searchTasksIds(1, 25, FILTER_SIGNATURE, ROLE_SIGNATURE, List.of(), SEARCH_REQUEST))
+            .thenReturn(List.of("1"));
+        when(taskResourceRepository.searchTasksCount(FILTER_SIGNATURE, ROLE_SIGNATURE, List.of(), SEARCH_REQUEST))
+            .thenReturn(3L);
+
+        GetTasksResponse<Task> response = cftTaskDatabaseService.searchForTasks(
+            1, 25, SEARCH_REQUEST, accessControlResponseWithoutAttributes());
+
+        assertThat(response.getTotalRecords()).isEqualTo(3);
+        verify(taskResourceRepository, never())
+            .searchTasksUsingBucketedIndex(anyInt(), anyInt(), any(), any(), any(), any());
+    }
+
+    @Test
+    void should_search_using_bucketed_index_when_bucketed_index_feature_flag_is_on() {
+        givenBucketedSearchIndexFeatureFlagIs(true);
+        when(taskResourceRepository.searchTasksUsingBucketedIndex(
+            1, 25, FILTER_SIGNATURE, ROLE_SIGNATURE, List.of(), SEARCH_REQUEST))
+            .thenReturn(new TaskSearchPage(List.of("1"), 3L));
+        TaskResource taskResource = mock(TaskResource.class);
+        Task task = mock(Task.class);
+        when(taskResourceRepository.findAllByTaskIdIn(eq(List.of("1")), any(Sort.class)))
+            .thenReturn(List.of(taskResource));
+        when(cftTaskMapper.mapToTaskAndExtractPermissionsUnion(eq(taskResource), anyList())).thenReturn(task);
+
+        GetTasksResponse<Task> response = cftTaskDatabaseService.searchForTasks(
+            1, 25, SEARCH_REQUEST, accessControlResponseWithoutAttributes());
+
+        assertThat(response.getTasks()).containsExactly(task);
+        assertThat(response.getTotalRecords()).isEqualTo(3);
+        verify(taskResourceRepository, never()).searchTasksIds(anyInt(), anyInt(), any(), any(), any(), any());
+        verify(taskResourceRepository, never()).searchTasksCount(any(), any(), any(), any());
+    }
+
+    @ParameterizedTest(name = "{0} searches with permission {1}")
+    @CsvSource({"ALL_WORK, m", "AVAILABLE_TASKS, a"})
+    void should_answer_the_page_and_total_of_a_request_context_with_one_bucketed_index_search(
+        RequestContext requestContext, String permission) {
+
+        givenBucketedSearchIndexFeatureFlagIs(true);
+        SearchRequest searchRequest = SearchRequest.builder()
+            .requestContext(requestContext)
+            .jurisdictions(List.of("IA"))
+            .locations(List.of("765324"))
+            .build();
+        when(taskResourceRepository.searchTasksUsingBucketedIndex(
+            0, 25, FILTER_SIGNATURE, Set.of("*:*:*:hmcts-judiciary:*:" + permission + ":U:*"), List.of(),
+            searchRequest))
+            .thenReturn(new TaskSearchPage(List.of("1", "2"), 40L));
+        TaskResource firstResource = mock(TaskResource.class);
+        TaskResource secondResource = mock(TaskResource.class);
+        Task firstTask = mock(Task.class);
+        Task secondTask = mock(Task.class);
+        when(taskResourceRepository.findAllByTaskIdIn(eq(List.of("1", "2")), any(Sort.class)))
+            .thenReturn(List.of(firstResource, secondResource));
+        when(cftTaskMapper.mapToTaskAndExtractPermissionsUnion(eq(firstResource), anyList())).thenReturn(firstTask);
+        when(cftTaskMapper.mapToTaskAndExtractPermissionsUnion(eq(secondResource), anyList()))
+            .thenReturn(secondTask);
+
+        GetTasksResponse<Task> response = cftTaskDatabaseService.searchForTasks(
+            0, 25, searchRequest, accessControlResponseWithoutAttributes());
+
+        assertThat(response.getTasks()).containsExactly(firstTask, secondTask);
+        assertThat(response.getTotalRecords()).isEqualTo(40);
+        verify(taskResourceRepository, times(1))
+            .searchTasksUsingBucketedIndex(anyInt(), anyInt(), any(), any(), any(), any());
+        verify(taskResourceRepository, never()).searchTasksIds(anyInt(), anyInt(), any(), any(), any(), any());
+        verify(taskResourceRepository, never()).searchTasksCount(any(), any(), any(), any());
+    }
+
+    @Test
+    void should_return_empty_list_without_loading_tasks_when_bucketed_index_search_finds_no_task() {
+        givenBucketedSearchIndexFeatureFlagIs(true);
+        when(taskResourceRepository.searchTasksUsingBucketedIndex(
+            1, 25, FILTER_SIGNATURE, ROLE_SIGNATURE, List.of(), SEARCH_REQUEST))
+            .thenReturn(new TaskSearchPage(List.of(), 0L));
+
+        GetTasksResponse<Task> response = cftTaskDatabaseService.searchForTasks(
+            1, 25, SEARCH_REQUEST, accessControlResponseWithoutAttributes());
+
+        assertThat(response.getTasks()).isEmpty();
+        assertThat(response.getTotalRecords()).isZero();
+        verify(taskResourceRepository, never()).findAllByTaskIdIn(any(), any());
+        verify(taskResourceRepository, never()).searchTasksCount(any(), any(), any(), any());
+    }
+
+    @Test
+    void should_propagate_failure_of_bucketed_index_search() {
+        givenBucketedSearchIndexFeatureFlagIs(true);
+        when(taskResourceRepository.searchTasksUsingBucketedIndex(
+            1, 25, FILTER_SIGNATURE, ROLE_SIGNATURE, List.of(), SEARCH_REQUEST))
+            .thenThrow(new PersistenceException("search_index_bucketed is missing"));
+        AccessControlResponse accessControlResponse = accessControlResponseWithoutAttributes();
+
+        assertThatThrownBy(() -> cftTaskDatabaseService.searchForTasks(1, 25, SEARCH_REQUEST, accessControlResponse))
+            .isInstanceOf(PersistenceException.class)
+            .hasMessage("search_index_bucketed is missing");
+    }
+
+    @Test
     void should_find_task_to_update_index_return_list_of_tasks() {
         TaskResource someTaskResource = mock(TaskResource.class);
 
@@ -491,5 +613,15 @@ class CFTTaskDatabaseServiceTest {
         assertTrue(response.getTasks().isEmpty());
 
         verify(roleAssignments, times(2)).size();
+    }
+
+    private void givenBucketedSearchIndexFeatureFlagIs(boolean enabled) {
+        when(launchDarklyFeatureFlagProvider.getBooleanValue(
+            WA_TASK_SEARCH_BUCKETED_INDEX, "wa-task-management-api", "wa-task-management-api@hmcts.net", false))
+            .thenReturn(enabled);
+    }
+
+    private static AccessControlResponse accessControlResponseWithoutAttributes() {
+        return new AccessControlResponse(null, roleAssignmentWithoutAttributes(Classification.PUBLIC));
     }
 }

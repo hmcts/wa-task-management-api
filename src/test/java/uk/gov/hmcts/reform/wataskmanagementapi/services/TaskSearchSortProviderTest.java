@@ -7,8 +7,10 @@ import uk.gov.hmcts.reform.wataskmanagementapi.domain.search.SortField;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.search.SortOrder;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.search.SortingParameter;
 
+import java.util.Arrays;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -51,6 +53,41 @@ class TaskSearchSortProviderTest {
         assertEquals("ORDER BY due_date_time DESC, title DESC, location_name DESC, case_category DESC, "
                      + "case_id DESC, case_name DESC, next_hearing_date DESC, major_priority ASC, priority_date ASC, "
                      + "minor_priority ASC, task_id ASC ", query);
+    }
+
+    @Test
+    void shouldProvideDefaultSortColumns() {
+        List<String> columns = TaskSearchSortProvider.getSortColumns(SearchRequest.builder().build());
+
+        assertThat(columns).containsExactly("major_priority", "priority_date", "minor_priority", "task_id");
+    }
+
+    @Test
+    void shouldProvideRequestedSortColumnsBeforeDefaultOnesWithoutRepeatingAny() {
+        List<String> columns = TaskSearchSortProvider.getSortColumns(SearchRequest.builder()
+            .sortingParameters(List.of(new SortingParameter(SortField.DUE_DATE_CAMEL_CASE, SortOrder.DESCENDANT),
+                new SortingParameter(SortField.TASK_ID, SortOrder.DESCENDANT),
+                new SortingParameter(SortField.DUE_DATE_SNAKE_CASE, SortOrder.ASCENDANT),
+                new SortingParameter(SortField.MINOR_PRIORITY, SortOrder.DESCENDANT)))
+            .build());
+
+        assertThat(columns)
+            .containsExactly("due_date_time", "task_id", "minor_priority", "major_priority", "priority_date");
+    }
+
+    @Test
+    void shouldProvideEveryColumnOfTheSortOrderQuery() {
+        SearchRequest searchRequest = SearchRequest.builder()
+            .sortingParameters(List.of(new SortingParameter(SortField.CASE_NAME_CAMEL_CASE, SortOrder.DESCENDANT),
+                new SortingParameter(SortField.NEXT_HEARING_DATE_SNAKE_CASE, SortOrder.ASCENDANT)))
+            .build();
+
+        List<String> orderedColumns = Arrays.stream(
+                TaskSearchSortProvider.getSortOrderQuery(searchRequest).replace("ORDER BY ", "").split(", "))
+            .map(orderedColumn -> orderedColumn.trim().split(" ")[0])
+            .toList();
+
+        assertThat(TaskSearchSortProvider.getSortColumns(searchRequest)).containsExactlyElementsOf(orderedColumns);
     }
 
     @Test
