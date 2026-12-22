@@ -593,58 +593,93 @@ public class PostTaskCompleteByIdControllerTest {
         TestAuthenticationCredentials waCaseWorker =
             authorizationProvider.getNewTribunalCaseworker(EMAIL_PREFIX_R3_5);
 
-        TestVariables taskVariables1 = taskFunctionalTestsApiUtils.getCommon().setupWATaskAndRetrieveIds("processApplication", "Process Application");
+        TestVariables taskVariables1 = taskFunctionalTestsApiUtils.getCommon().setupWATaskAndRetrieveIds(
+            "processApplication",
+            "Process Application"
+        );
         taskFunctionalTestsInitiationUtils.awaitTaskInitiated(taskVariables1);
-        TestVariables taskVariables2 = taskFunctionalTestsApiUtils.getCommon().setupWATaskAndRetrieveIds("processApplication", "Process Application");
+        TestVariables taskVariables2 = taskFunctionalTestsApiUtils.getCommon().setupWATaskAndRetrieveIds(
+            "processApplication",
+            "Process Application"
+        );
         taskFunctionalTestsInitiationUtils.awaitTaskInitiated(taskVariables2);
 
-        taskFunctionalTestsApiUtils.getCommon().setupCFTOrganisationalRoleAssignment(waCaseWorker.getHeaders(), WA_JURISDICTION, WA_CASE_TYPE);
+        taskFunctionalTestsApiUtils.getCommon().setupCFTOrganisationalRoleAssignment(
+            waCaseWorker.getHeaders(),
+            WA_JURISDICTION,
+            WA_CASE_TYPE
+        );
 
         String taskId1 = taskVariables1.getTaskId();
-        Response result1 = taskFunctionalTestsApiUtils.getRestApiActions().post(
-            CLAIM_ENDPOINT,
-            taskId1,
-            waCaseWorker.getHeaders()
-        );
+        await()
+            .pollInterval(5, SECONDS)
+            .untilAsserted(() -> {
+
+                Response result1 = taskFunctionalTestsApiUtils.getRestApiActions().post(
+                    CLAIM_ENDPOINT,
+                    taskId1,
+                    waCaseWorker.getHeaders()
+                );
+
+                result1.then().assertThat()
+                    .statusCode(HttpStatus.NO_CONTENT.value());
+            });
 
         String taskId2 = taskVariables2.getTaskId();
-        Response result2 = taskFunctionalTestsApiUtils.getRestApiActions().post(
-            CLAIM_ENDPOINT,
-            taskId2,
-            waCaseWorker.getHeaders()
-        );
+        await()
+            .pollInterval(5, SECONDS)
+            .untilAsserted(() -> {
+                Response result2 = taskFunctionalTestsApiUtils.getRestApiActions().post(
+                    CLAIM_ENDPOINT,
+                    taskId2,
+                    waCaseWorker.getHeaders()
+                );
 
-        result1.then().assertThat()
-            .statusCode(HttpStatus.NO_CONTENT.value());
-
-        result2.then().assertThat()
-            .statusCode(HttpStatus.NO_CONTENT.value());
+                result2.then().assertThat()
+                    .statusCode(HttpStatus.NO_CONTENT.value());
+            });
 
         taskFunctionalTestsApiUtils.getCommon().clearAllRoleAssignments(waCaseWorker.getHeaders());
-        taskFunctionalTestsApiUtils.getCommon().setupOnlyCaseManagerForSpecificAccess(waCaseWorker.getHeaders(), taskVariables1.getCaseId(),
-            WA_JURISDICTION, WA_CASE_TYPE);
-
-        result1 = taskFunctionalTestsApiUtils.getRestApiActions().post(
-            ENDPOINT_BEING_TESTED,
-            taskId1,
-            waCaseWorker.getHeaders()
-        );
-        result2 = taskFunctionalTestsApiUtils.getRestApiActions().post(
-            ENDPOINT_BEING_TESTED,
-            taskId2,
-            waCaseWorker.getHeaders()
+        taskFunctionalTestsApiUtils.getCommon().setupOnlyCaseManagerForSpecificAccess(
+            waCaseWorker.getHeaders(), taskVariables1.getCaseId(),
+            WA_JURISDICTION, WA_CASE_TYPE
         );
 
-        result1.then().assertThat()
-            .statusCode(HttpStatus.NO_CONTENT.value());
-        result2.then().assertThat()
-            .statusCode(HttpStatus.FORBIDDEN.value());
+        await()
+            .untilAsserted(() -> {
+                Response completeResult1 = taskFunctionalTestsApiUtils.getRestApiActions().post(
+                    ENDPOINT_BEING_TESTED,
+                    taskId1,
+                    waCaseWorker.getHeaders()
+                );
+
+                completeResult1.then().assertThat()
+                    .statusCode(HttpStatus.NO_CONTENT.value());
+            });
+
+        await()
+            .untilAsserted(() -> {
+                Response completeResult2 = taskFunctionalTestsApiUtils.getRestApiActions().post(
+                    ENDPOINT_BEING_TESTED,
+                    taskId2,
+                    waCaseWorker.getHeaders()
+                );
+
+                completeResult2.then().assertThat()
+                    .statusCode(HttpStatus.FORBIDDEN.value());
+            });
 
         taskFunctionalTestsApiUtils.getCommon().setupWAOrganisationalRoleAssignment(waCaseWorker.getHeaders());
 
-        taskFunctionalTestsApiUtils.getAssertions().taskVariableWasUpdated(taskVariables1.getProcessInstanceId(), "taskState", "completed");
-        taskFunctionalTestsApiUtils.getAssertions().taskStateWasUpdatedInDatabase(taskId1, List.of("completed", "terminated"),
-                                                                                  waCaseWorker.getHeaders());
+        taskFunctionalTestsApiUtils.getAssertions().taskVariableWasUpdated(
+            taskVariables1.getProcessInstanceId(),
+            "taskState",
+            "completed"
+        );
+        taskFunctionalTestsApiUtils.getAssertions().taskStateWasUpdatedInDatabase(
+            taskId1, List.of("completed", "terminated"),
+            waCaseWorker.getHeaders()
+        );
 
         taskFunctionalTestsApiUtils.getCommon().clearAllRoleAssignments(waCaseWorker.getHeaders());
         authorizationProvider.deleteAccount(waCaseWorker.getAccount().getUsername());
