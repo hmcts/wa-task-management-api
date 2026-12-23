@@ -51,7 +51,7 @@ import static uk.gov.hmcts.reform.wataskmanagementapi.repository.TaskResourceCus
 @Sql({"/scripts/wa/search_tasks_data.sql", "/scripts/wa/search_signature_edge_cases.sql"})
 class TaskResourceRepositoryBucketedSearchTest {
 
-    private static final int SEARCH_BUCKET_COUNT = 16;
+    private static final int SEARCH_BUCKET_COUNT = 4;
     private static final String PRIVATE_TASK_WITH_AUTHORIZATIONS = "8d6cc5cf-c973-11eb-eeee-000000000001";
     private static final String TASK_WITH_UNMAPPED_ROLE_CATEGORY = "8d6cc5cf-c973-11eb-eeee-000000000003";
     private static final String ROLE_SIGNATURES_V2 = "cft_task_db.role_signatures_v2(t.task_id, t.jurisdiction, "

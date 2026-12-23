@@ -39,20 +39,26 @@ public class TaskResourceCustomRepositoryImpl implements TaskResourceCustomRepos
     protected static final String PAGE_RESULT_MAPPER = "TaskSearchPageResult";
 
     /**
-     * search_index_bucketed (V1.0.45) spreads the open tasks over 16 task_id hash buckets. The series names the
+     * search_index_bucketed (V1.0.45) spreads the open tasks over 4 task_id hash buckets. The series names the
      * buckets and the expression places a task in one of them. The expression must repeat the index expression
      * exactly, or PostgreSQL applies it as a heap filter instead of an index condition and the per-bucket
      * bitmap bound is lost.
+     *
+     * <p>The number of buckets trades speed for room. Every bucket is one more probe of the index, and four
+     * probes cost about what the legacy page and count statements cost together. A bitmap stays exact up to
+     * about 131,000 heap pages at the primary's work_mem of 8MB, so four buckets cover a search that sees up
+     * to about 524,000 open tasks. Past that the search needs more buckets, which is a new index expression,
+     * or more work_mem.
      */
-    private static final String EVERY_BUCKET = "generate_series(0, 15) AS g(bucket) ";
-    static final String SEARCH_BUCKET_EXPRESSION = "(get_byte(decode(md5(t.task_id), 'hex'), 0) & 15)";
+    private static final String EVERY_BUCKET = "generate_series(0, 3) AS g(bucket) ";
+    static final String SEARCH_BUCKET_EXPRESSION = "(get_byte(decode(md5(t.task_id), 'hex'), 0) & 3)";
     private static final String IN_BUCKET = "AND " + SEARCH_BUCKET_EXPRESSION + " = g.bucket ";
 
     /**
      * A search that names assignees or cases is narrowed inside the index by its assignee and case_id keys, so
      * its bitmap holds the tasks of those assignees or cases only, as it does in the legacy search. It is
-     * probed once, for all buckets together: sixteen probes would each pay the start-up cost of every
-     * signature to find the same few tasks.
+     * probed once, for all buckets together: a probe per bucket would pay the start-up cost of every
+     * signature four times to find the same few tasks.
      */
     private static final String ALL_BUCKETS_AT_ONCE = "generate_series(0, 0) AS g(bucket) ";
 
@@ -78,8 +84,9 @@ public class TaskResourceCustomRepositoryImpl implements TaskResourceCustomRepos
      * page and again for the count.
      *
      * <p>Every bucket returns its own first (offset + size) rows, each carrying the number of tasks the bucket
-     * matched. A bitmap covers at most a sixteenth of the open tasks' heap pages, so it stays exact within
-     * work_mem and no tuple has to be rechecked. The outer query merges the buckets, applies the real offset
+     * matched. A bitmap covers at most a quarter of the open tasks' heap pages, which keeps it exact within
+     * work_mem (EVERY_BUCKET gives the limit), so no tuple has to be rechecked. The outer query merges the
+     * buckets, applies the real offset
      * and adds up the bucket totals. The order always ends in task_id, so the merge is deterministic. The
      * bucket limit is added up as a bigint, because the offset and the size are ints and their sum may not be.
      *

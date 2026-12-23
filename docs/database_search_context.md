@@ -33,17 +33,18 @@ milliseconds then take minutes.
   `role_signatures_v2`. They return the same set of signatures as the originals, but are
   `LANGUAGE sql` and `PARALLEL SAFE`, so a recheck costs a fraction of the PL/pgSQL versions.
 - `V1.0.45__add_search_index_bucketed.sql` builds `search_index_bucketed` concurrently: the keys of
-  `search_index`, computed by the v2 functions, plus a sixteen-way hash bucket of `task_id`,
-  `get_byte(decode(md5(task_id), 'hex'), 0) & 15`.
+  `search_index`, computed by the v2 functions, plus a four-way hash bucket of `task_id`,
+  `get_byte(decode(md5(task_id), 'hex'), 0) & 3`.
 - `TaskResourceCustomRepositoryImpl.searchTasksUsingBucketedIndex` runs the same overlaps once per
-  bucket inside one statement: `generate_series(0, 15) CROSS JOIN LATERAL (...)`. A bucket's bitmap
-  covers at most a sixteenth of the open tasks, so it stays exact. Each bucket returns its first
+  bucket inside one statement: `generate_series(0, 3) CROSS JOIN LATERAL (...)`. A bucket's bitmap
+  covers at most a quarter of the open tasks, so it stays exact (see "How many buckets" for the
+  limit). Each bucket returns its first
   `offset + size` rows and the outer query merges them and applies the real offset.
 - The same statement answers the total. Each bucket counts its matches with `count(*) OVER ()`
   before its `LIMIT`, every row of a bucket carries that count, and the outer query adds the counts
   up once per bucket. A search therefore reads the index and the heap once, where the legacy search
   reads them twice (page statement, then count statement). The result is a `TaskSearchPage`.
-- A search that names assignees or case ids is answered with one probe instead of sixteen
+- A search that names assignees or case ids is answered with one probe instead of four
   (`generate_series(0, 0)` and no bucket predicate). `assignee` and `case_id` are keys of the index,
   so that bitmap holds only the tasks of those assignees or cases, as it does in the legacy search,
   and needs no bucket to stay small. An available-tasks search ignores the users of the request,
@@ -69,11 +70,14 @@ Turning it on:
    concurrent build takes a long time; to keep it out of application start-up, run the
    `CREATE INDEX CONCURRENTLY` statement of `V1.0.45` by hand beforehand. The migration then finds
    the index and does nothing.
-2. Check the index is valid. A build that was interrupted leaves an invalid index behind, which
-   `IF NOT EXISTS` will not rebuild: drop it and build it again.
+2. Check the index is valid and has the bucket expression of the query (`& 3`). A build that was
+   interrupted leaves an invalid index behind, and an index built by hand from an earlier version
+   of the migration has another bucket expression. `IF NOT EXISTS` rebuilds neither: drop the
+   index and build it again.
 
    ```sql
-   SELECT indisvalid FROM pg_index WHERE indexrelid = 'cft_task_db.search_index_bucketed'::regclass;
+   SELECT indisvalid, pg_get_indexdef(indexrelid)
+   FROM pg_index WHERE indexrelid = 'cft_task_db.search_index_bucketed'::regclass;
    ```
 
 3. Create the boolean flag in LaunchDarkly and turn it on. Turning it off sends the next search back
@@ -88,7 +92,7 @@ from about 2 ms to about 12 ms per statement; it has not been measured on a depl
 
 - The bucket expression in `TaskResourceCustomRepositoryImpl.SEARCH_BUCKET_EXPRESSION` is the index
   expression. If they differ PostgreSQL filters the bucket on the heap instead of in the index, so
-  each of the sixteen probes builds the bitmap for every bucket: the unbounded bitmap this index
+  each of the four probes builds the bitmap for every bucket: the unbounded bitmap this index
   exists to avoid.
 - The statement always repeats the predicate of the index, `indexed AND state IN ('ASSIGNED',
   'UNASSIGNED')`, ahead of the states the request asks for. A request for `ASSIGNED` and `COMPLETED`
@@ -100,7 +104,7 @@ from about 2 ms to about 12 ms per statement; it has not been measured on a depl
 - The one-probe form is only for requests that constrain `assignee` or `case_id` with a list of
   values (`TaskResourceCustomRepositoryImpl.namesAssigneesOrCases`). Any other request without the
   bucket predicate builds one bitmap for all its matches, the unbounded bitmap again. Excluded case
-  ids, task types and the other filters do not bound the bitmap and must keep sixteen probes.
+  ids, task types and the other filters do not bound the bitmap and must keep a probe per bucket.
 - The statement reads its `bucket_pages` CTE twice, once for the page and once for the total. That
   second reference is what makes PostgreSQL 12 and later compute the CTE once (PostgreSQL 11 always
   does). Do not write `AS MATERIALIZED`: the integration tests run on PostgreSQL 11, which rejects
@@ -114,6 +118,33 @@ from about 2 ms to about 12 ms per statement; it has not been measured on a depl
 - Only `ASSIGNED` and `UNASSIGNED` tasks are in either index. A request for other states alone finds
   nothing, as before.
 
+### How many buckets
+
+The bucket count trades speed for room.
+
+- Every bucket is one more probe of the index, and a probe costs nearly the same however few of
+  its tasks are in the bucket. On a local benchmark of 300,000 open tasks, over 76 recorded all-work
+  and available-tasks searches, the bucketed search took 50-72% longer in total than the legacy page
+  and count statements with sixteen buckets, 15-31% longer with eight, and the same with four.
+- A bitmap stays exact while it has an entry per heap page: about 131,000 pages at the 8MB
+  `work_mem` of the primary (`infrastructure/main.tf`), twice that at 16MB. A probe's bitmap holds
+  every task of its bucket that matches the signatures, so with four buckets a search that sees
+  up to about 524,000 open tasks stays exact (eight buckets: about 1,050,000). The figure assumes
+  the worst layout, each open task on a heap page of its own.
+- Past the limit the bitmap turns lossy and PostgreSQL recomputes the signature functions for every
+  task on the affected pages. On the benchmark that took a 0.4 second search to 53 seconds. Only
+  searches that see more open tasks than the limit are affected.
+
+Before the open tasks a single user can see approach the limit, raise `work_mem` or move to more
+buckets. More buckets means a new index expression: a migration that builds the new index, and the
+same change to `SEARCH_BUCKET_EXPRESSION` and the series in `TaskResourceCustomRepositoryImpl`.
+This query reports how close the widest possible search is (compare it with the limit):
+
+```sql
+SELECT count(*) AS open_indexed_tasks
+FROM cft_task_db.tasks WHERE indexed AND state IN ('ASSIGNED', 'UNASSIGNED');
+```
+
 ### Cost
 
 While both indexes exist, every write to an open task maintains two GIN indexes. Once the bucketed
@@ -124,7 +155,7 @@ search is the only one in use, `search_index`, the original functions and the fl
 - `TaskResourceRepositoryBucketedSearchTest` checks the index, the bucket expression, that the v2
   functions agree with the originals for every task in the test data, and that page and total match
   the legacy search across sorts, offsets and filters for my-tasks, `AVAILABLE_TASKS` and `ALL_WORK`
-  requests. It also counts index scans: sixteen for a search of every bucket, and no more than one
+  requests. It also counts index scans: four for a search of every bucket, and no more than one
   per named assignee or case for a narrowed search.
 - `CFTTaskDatabaseServiceBucketedSearchTest` reruns every scenario of
   `CFTTaskDatabaseServiceSearchTest` with the flag on.

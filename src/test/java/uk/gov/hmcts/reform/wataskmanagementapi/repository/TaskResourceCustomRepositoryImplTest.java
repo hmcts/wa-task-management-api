@@ -434,7 +434,7 @@ class TaskResourceCustomRepositoryImplTest {
             null, SearchRequest.builder().build());
 
         String queryStr = "WITH bucket_pages AS ("
-                       + "SELECT g.bucket, p.* FROM generate_series(0, 15) AS g(bucket) "
+                       + "SELECT g.bucket, p.* FROM generate_series(0, 3) AS g(bucket) "
                        + "CROSS JOIN LATERAL ("
                        + "SELECT f.*, count(*) OVER () AS matched "
                        + "FROM (SELECT major_priority, priority_date, minor_priority, task_id "
@@ -444,7 +444,7 @@ class TaskResourceCustomRepositoryImplTest {
                        + "AND {h-schema}role_signatures_v2(t.task_id, t.jurisdiction, t.region, t.location, "
                           + "t.case_id, t.security_classification) && CAST(:roleSignature AS text[]) "
                        + "AND state IN ('ASSIGNED', 'UNASSIGNED') "
-                       + "AND (get_byte(decode(md5(t.task_id), 'hex'), 0) & 15) = g.bucket "
+                       + "AND (get_byte(decode(md5(t.task_id), 'hex'), 0) & 3) = g.bucket "
                        + "OFFSET 0) f "
                        + "ORDER BY major_priority ASC, priority_date ASC, minor_priority ASC, task_id ASC "
                        + "LIMIT CAST(:firstResult AS bigint) + :maxResults) p) "
@@ -662,8 +662,8 @@ class TaskResourceCustomRepositoryImplTest {
     }
 
     private static String everyBucketQuery(String sortColumns, String constraints, String order) {
-        return bucketedSearchQuery("generate_series(0, 15) AS g(bucket) ", sortColumns,
-            constraints + "AND (get_byte(decode(md5(t.task_id), 'hex'), 0) & 15) = g.bucket ", order);
+        return bucketedSearchQuery("generate_series(0, 3) AS g(bucket) ", sortColumns,
+            constraints + "AND (get_byte(decode(md5(t.task_id), 'hex'), 0) & 3) = g.bucket ", order);
     }
 
     private static String allBucketsAtOnceQuery(String sortColumns, String constraints, String order) {
