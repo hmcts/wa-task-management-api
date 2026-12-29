@@ -35,11 +35,7 @@ resource "azurerm_key_vault_secret" "s2s_secret_task_management_api" {
 }
 
 locals {
-  computed_tags = {
-    lastUpdated = timestamp()
-  }
-  common_tags = merge(var.common_tags, local.computed_tags)
-  db_name     = "${var.postgres_db_component_name}-postgres-db-flexible"
+  db_name = "${var.postgres_db_component_name}-postgres-db-flexible"
 }
 
 //New Azure Flexible database
@@ -88,7 +84,7 @@ module "wa_task_management_api_database_flexible" {
   ]
 
   pgsql_version = var.primary_pgsql_version
-  common_tags   = local.common_tags
+  common_tags   = var.common_tags
 
   enable_qpi = var.is_qpa_enabled
 
@@ -141,7 +137,7 @@ module "wa_task_management_api_database_flexible_replica" {
 
   pgsql_version = var.replica_pgsql_version
   enable_qpi    = var.is_qpa_enabled
-  common_tags   = local.common_tags
+  common_tags   = var.common_tags
 
   admin_user_object_id = var.jenkins_AAD_objectId
 

@@ -38,6 +38,7 @@ locals {
 }
 
 //Only adding read user for the replica created by module wa_task_management_api_database_flexible_replica. Server name has environment suffix due to duplicate mapping to dev.
+//Do not add a module level depends_on: any pending change in the replica module then replaces the SDP vault secrets.
 module "sdp_db_user" {
 
   providers = {
@@ -62,9 +63,5 @@ module "sdp_db_user" {
     cft_task_db = ["cft_task_db"]
   }
 
-  common_tags = local.common_tags
-
-  depends_on = [
-    module.wa_task_management_api_database_flexible_replica
-  ]
+  common_tags = var.common_tags
 }
