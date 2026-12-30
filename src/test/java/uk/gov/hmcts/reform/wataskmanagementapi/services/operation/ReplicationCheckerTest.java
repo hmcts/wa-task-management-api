@@ -23,9 +23,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -52,7 +52,7 @@ class ReplicationCheckerTest {
             cftTaskDatabaseService,
             miReportingService,
             Duration.ofMillis(10),
-            Duration.ofMillis(200)
+            Duration.ofSeconds(1)
         );
     }
 
@@ -132,7 +132,7 @@ class ReplicationCheckerTest {
 
         verify(miReportingService, atLeast(2)).findByTaskIdOrderByLatestUpdate("1");
 
-        assertTrue(capturedOutput.getOut().contains(scenario.expectedOutput));
+        awaitLog(capturedOutput, scenario.expectedOutput);
     }
 
     @Test
@@ -191,10 +191,15 @@ class ReplicationCheckerTest {
         verify(miReportingService, times(1)).findByTaskIdOrderByLatestUpdate("2");
         verify(miReportingService, atLeast(2)).findByTaskIdOrderByLatestUpdate("3");
 
-        assertTrue(capturedOutput.getOut().contains("TASK_REPLICATION_ERROR: Task replication not found for "
-                                                    + "[taskId: 3, "
-                                                    + "lastUpdatedTimestamp: 2021-05-09T20:15:20.345875+01:00, "
-                                                    + "lastUpdatedAction: assign, lastUpdatedUser: seconduser]"));
+        awaitLog(capturedOutput, "TASK_REPLICATION_ERROR: Task replication not found for "
+                                 + "[taskId: 3, "
+                                 + "lastUpdatedTimestamp: 2021-05-09T20:15:20.345875+01:00, "
+                                 + "lastUpdatedAction: assign, lastUpdatedUser: seconduser]");
+    }
+
+    // The console appender is asynchronous, so a line can reach the output after the call that logged it returns.
+    private static void awaitLog(CapturedOutput capturedOutput, String expected) {
+        await().atMost(Duration.ofSeconds(5)).until(() -> capturedOutput.getOut().contains(expected));
     }
 
     private static Stream<MismatchScenario> provideMismatchScenarios() {
