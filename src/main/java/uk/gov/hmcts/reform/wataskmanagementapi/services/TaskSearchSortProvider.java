@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.wataskmanagementapi.services;
 import org.springframework.data.domain.Sort;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.search.SearchRequest;
+import uk.gov.hmcts.reform.wataskmanagementapi.domain.search.SortField;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.search.SortingParameter;
 
 import java.util.Collection;
@@ -39,6 +40,20 @@ public final class TaskSearchSortProvider {
             .collect(Collectors.toCollection(() -> orders));
 
         return Sort.by(orders);
+    }
+
+    /**
+     * The columns {@link #getSortOrderQuery} orders by, for a query that sorts rows it selected in a subquery.
+     */
+    public static List<String> getSortColumns(SearchRequest searchRequest) {
+        Stream<SortField> requestedFields = Stream.ofNullable(searchRequest.getSortingParameters())
+            .flatMap(Collection::stream)
+            .map(SortingParameter::getSortBy);
+
+        return Stream.concat(requestedFields, Stream.of(MAJOR_PRIORITY, PRIORITY_DATE, MINOR_PRIORITY, TASK_ID))
+            .map(SortField::getDbColumnName)
+            .distinct()
+            .toList();
     }
 
     public static String getSortOrderQuery(SearchRequest searchRequest) {

@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import uk.gov.hmcts.reform.wataskmanagementapi.cft.enums.CFTTaskState;
 import uk.gov.hmcts.reform.wataskmanagementapi.config.IntegrationTest;
+import uk.gov.hmcts.reform.wataskmanagementapi.config.LaunchDarklyFeatureFlagProvider;
 import uk.gov.hmcts.reform.wataskmanagementapi.entity.TaskResource;
 import uk.gov.hmcts.reform.wataskmanagementapi.repository.TaskResourceRepository;
 
@@ -38,12 +39,15 @@ class CFTTaskDatabaseServiceTest {
     TaskResourceRepository taskResourceRepository;
     @Autowired
     CFTTaskMapper cftTaskMapper;
+    @Autowired
+    LaunchDarklyFeatureFlagProvider launchDarklyFeatureFlagProvider;
 
     CFTTaskDatabaseService cftTaskDatabaseService;
 
     @BeforeAll
     void setUp() {
-        cftTaskDatabaseService = new CFTTaskDatabaseService(taskResourceRepository, cftTaskMapper);
+        cftTaskDatabaseService = new CFTTaskDatabaseService(
+            taskResourceRepository, cftTaskMapper, launchDarklyFeatureFlagProvider);
     }
 
     @BeforeEach

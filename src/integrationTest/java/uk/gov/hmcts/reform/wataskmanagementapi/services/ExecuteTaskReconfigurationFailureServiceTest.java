@@ -14,6 +14,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import uk.gov.hmcts.reform.wataskmanagementapi.config.JacksonConfiguration;
+import uk.gov.hmcts.reform.wataskmanagementapi.config.LaunchDarklyFeatureFlagProvider;
 import uk.gov.hmcts.reform.wataskmanagementapi.controllers.request.TaskOperationRequest;
 import uk.gov.hmcts.reform.wataskmanagementapi.controllers.request.entities.ExecuteReconfigureTaskFilter;
 import uk.gov.hmcts.reform.wataskmanagementapi.controllers.request.entities.TaskFilter;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
 
 @ActiveProfiles("integration")
 @DataJpaTest
@@ -51,7 +53,8 @@ public class ExecuteTaskReconfigurationFailureServiceTest {
         CFTTaskMapper cftTaskMapper = new CFTTaskMapper(objectMapper);
         CFTTaskDatabaseService cftTaskDatabaseService = new CFTTaskDatabaseService(
             taskResourceRepository,
-            cftTaskMapper
+            cftTaskMapper,
+            mock(LaunchDarklyFeatureFlagProvider.class)
         );
         executeTaskReconfigurationFailureService = new ExecuteTaskReconfigurationFailureService(
             cftTaskDatabaseService);

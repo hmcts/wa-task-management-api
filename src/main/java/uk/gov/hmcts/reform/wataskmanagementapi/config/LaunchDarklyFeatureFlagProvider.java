@@ -24,12 +24,20 @@ public class LaunchDarklyFeatureFlagProvider {
     }
 
     public boolean getBooleanValue(FeatureFlag featureFlag, String userId, String email) {
+        return getBooleanValue(featureFlag, userId, email, true);
+    }
+
+    /**
+     * Evaluates a flag that must fall back to {@code defaultValue} when LaunchDarkly cannot be reached or does
+     * not know the flag.
+     */
+    public boolean getBooleanValue(FeatureFlag featureFlag, String userId, String email, boolean defaultValue) {
         requireNonNull(featureFlag, "featureFlag must not be null");
         requireNonNull(userId, "userId must not be null");
         boolean result =  ldClient.boolVariation(
             featureFlag.getKey(),
             createLaunchDarklyContext(userId, email),
-            true);
+            defaultValue);
         log.info("Feature flag '{}' has evaluated to '{}'", featureFlag.getKey(), result);
         return result;
     }

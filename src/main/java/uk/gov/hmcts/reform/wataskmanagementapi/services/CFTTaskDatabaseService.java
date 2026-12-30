@@ -10,11 +10,13 @@ import uk.gov.hmcts.reform.wataskmanagementapi.auth.role.entities.RoleAttributeD
 import uk.gov.hmcts.reform.wataskmanagementapi.auth.role.entities.enums.GrantType;
 import uk.gov.hmcts.reform.wataskmanagementapi.cft.enums.CFTTaskState;
 import uk.gov.hmcts.reform.wataskmanagementapi.cft.query.TaskResourceCaseQueryBuilder;
+import uk.gov.hmcts.reform.wataskmanagementapi.config.LaunchDarklyFeatureFlagProvider;
 import uk.gov.hmcts.reform.wataskmanagementapi.controllers.response.GetTasksResponse;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.search.SearchRequest;
 import uk.gov.hmcts.reform.wataskmanagementapi.domain.task.Task;
 import uk.gov.hmcts.reform.wataskmanagementapi.entity.TaskResource;
 import uk.gov.hmcts.reform.wataskmanagementapi.repository.TaskResourceRepository;
+import uk.gov.hmcts.reform.wataskmanagementapi.repository.TaskSearchPage;
 import uk.gov.hmcts.reform.wataskmanagementapi.services.signature.RoleSignatureBuilder;
 import uk.gov.hmcts.reform.wataskmanagementapi.services.signature.SearchFilterSignatureBuilder;
 
@@ -26,6 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static com.nimbusds.oauth2.sdk.util.CollectionUtils.isEmpty;
+import static uk.gov.hmcts.reform.wataskmanagementapi.config.features.FeatureFlag.WA_TASK_SEARCH_BUCKETED_INDEX;
 
 @Slf4j
 @Service
@@ -35,14 +38,19 @@ import static com.nimbusds.oauth2.sdk.util.CollectionUtils.isEmpty;
 public class CFTTaskDatabaseService {
 
     private static final int ROLE_ASSIGNMENTS_LOG_THRESHOLD = 100;
+    private static final String SERVICE_USER_ID = "wa-task-management-api";
+    private static final String SERVICE_EMAIL = "wa-task-management-api@hmcts.net";
 
     private final TaskResourceRepository tasksRepository;
     private final CFTTaskMapper cftTaskMapper;
+    private final LaunchDarklyFeatureFlagProvider launchDarklyFeatureFlagProvider;
 
     public CFTTaskDatabaseService(TaskResourceRepository tasksRepository,
-                                  CFTTaskMapper cftTaskMapper) {
+                                  CFTTaskMapper cftTaskMapper,
+                                  LaunchDarklyFeatureFlagProvider launchDarklyFeatureFlagProvider) {
         this.tasksRepository = tasksRepository;
         this.cftTaskMapper = cftTaskMapper;
+        this.launchDarklyFeatureFlagProvider = launchDarklyFeatureFlagProvider;
     }
 
     public Optional<TaskResource> findByIdAndObtainPessimisticWriteLock(String taskId) {
@@ -138,15 +146,16 @@ public class CFTTaskDatabaseService {
         log.info("Task search for filter signatures {} \nrole signatures {} \nexcluded case ids {}",
                  filterSignature, roleSignature, excludeCaseIds
         );
-        List<String> taskIds = tasksRepository.searchTasksIds(
-            firstResult, maxResults, filterSignature, roleSignature, excludeCaseIds, searchRequest
-        );
+        TaskSearchPage page = isBucketedSearchIndexEnabled()
+            ? tasksRepository.searchTasksUsingBucketedIndex(
+                firstResult, maxResults, filterSignature, roleSignature, excludeCaseIds, searchRequest)
+            : searchUsingSearchIndex(
+                firstResult, maxResults, filterSignature, roleSignature, excludeCaseIds, searchRequest);
 
+        List<String> taskIds = page.getTaskIds();
         if (isEmpty(taskIds)) {
             return new GetTasksResponse<>(List.of(), 0);
         }
-
-        Long count = tasksRepository.searchTasksCount(filterSignature, roleSignature, excludeCaseIds, searchRequest);
 
         Sort sort = TaskSearchSortProvider.getSortOrders(searchRequest);
         final List<TaskResource> taskResources = tasksRepository.findAllByTaskIdIn(taskIds, sort);
@@ -159,7 +168,7 @@ public class CFTTaskDatabaseService {
                      )
             ).toList();
 
-        return new GetTasksResponse<>(tasks, count);
+        return new GetTasksResponse<>(tasks, page.getTotalCount());
     }
 
     public List<TaskResource> findTaskToUpdateIndex() {
@@ -168,6 +177,35 @@ public class CFTTaskDatabaseService {
 
     public List<TaskResource> findLastFiveUpdatedTasks() {
         return tasksRepository.findTop5ByOrderByLastUpdatedTimestampDesc();
+    }
+
+    /**
+     * The page, then its count in a second statement. A page without tasks is not counted.
+     */
+    private TaskSearchPage searchUsingSearchIndex(int firstResult,
+                                                  int maxResults,
+                                                  Set<String> filterSignature,
+                                                  Set<String> roleSignature,
+                                                  List<String> excludeCaseIds,
+                                                  SearchRequest searchRequest) {
+        List<String> taskIds = tasksRepository.searchTasksIds(
+            firstResult, maxResults, filterSignature, roleSignature, excludeCaseIds, searchRequest);
+
+        if (isEmpty(taskIds)) {
+            return new TaskSearchPage(List.of(), 0);
+        }
+
+        Long count = tasksRepository.searchTasksCount(filterSignature, roleSignature, excludeCaseIds, searchRequest);
+        return new TaskSearchPage(taskIds, count);
+    }
+
+    /**
+     * Off unless LaunchDarkly says otherwise, so the search keeps using search_index when the flag is missing
+     * or LaunchDarkly cannot be reached.
+     */
+    private boolean isBucketedSearchIndexEnabled() {
+        return launchDarklyFeatureFlagProvider.getBooleanValue(
+            WA_TASK_SEARCH_BUCKETED_INDEX, SERVICE_USER_ID, SERVICE_EMAIL, false);
     }
 
     private List<String> buildExcludedCaseIds(List<RoleAssignment> roleAssignments) {
