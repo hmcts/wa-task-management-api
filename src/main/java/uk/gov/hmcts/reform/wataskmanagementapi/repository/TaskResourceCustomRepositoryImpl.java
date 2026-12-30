@@ -161,8 +161,10 @@ public class TaskResourceCustomRepositoryImpl implements TaskResourceCustomRepos
         return fetchTaskCount(queryString, filterSignature, roleSignature, excludeCaseIds, searchRequest);
     }
 
+    // java:S2077: only constants and enum values are formatted into the query. Every other value of the request is
+    // a bound parameter.
     @Override
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({"unchecked", "java:S2077"})
     public TaskSearchPage searchTasksUsingBucketedIndex(int firstResult,
                                                         int maxResults,
                                                         Set<String> filterSignature,
