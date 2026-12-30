@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.wataskmanagementapi.services.operation;
 
 import lombok.extern.slf4j.Slf4j;
 import org.awaitility.core.ConditionTimeoutException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.springframework.stereotype.Component;
@@ -13,6 +14,7 @@ import uk.gov.hmcts.reform.wataskmanagementapi.entity.TaskResource;
 import uk.gov.hmcts.reform.wataskmanagementapi.services.CFTTaskDatabaseService;
 import uk.gov.hmcts.reform.wataskmanagementapi.services.MIReportingService;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +23,6 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 
-import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
 
 @Slf4j
@@ -29,12 +30,24 @@ import static org.awaitility.Awaitility.await;
 @Profile("replica | preview")
 public class ReplicationChecker implements TaskOperationPerformService {
     private static final String TASK_REPLICATION_ERROR = "TASK_REPLICATION_ERROR: Task replication not found for [{}]";
+    private static final Duration POLL_INTERVAL = Duration.ofSeconds(1);
+    private static final Duration CHECK_TIMEOUT = Duration.ofSeconds(20);
     private final CFTTaskDatabaseService cftTaskDatabaseService;
     private final MIReportingService miReportingService;
+    private final Duration pollInterval;
+    private final Duration checkTimeout;
 
+    @Autowired
     public ReplicationChecker(CFTTaskDatabaseService cftTaskDatabaseService, MIReportingService miReportingService) {
+        this(cftTaskDatabaseService, miReportingService, POLL_INTERVAL, CHECK_TIMEOUT);
+    }
+
+    ReplicationChecker(CFTTaskDatabaseService cftTaskDatabaseService, MIReportingService miReportingService,
+                       Duration pollInterval, Duration checkTimeout) {
         this.cftTaskDatabaseService = cftTaskDatabaseService;
         this.miReportingService = miReportingService;
+        this.pollInterval = pollInterval;
+        this.checkTimeout = checkTimeout;
     }
 
     @Override
@@ -56,8 +69,8 @@ public class ReplicationChecker implements TaskOperationPerformService {
                 Future<?> future = executor.submit(() -> {
                     try {
                         await()
-                            .pollInterval(1, SECONDS)
-                            .atMost(20, SECONDS)
+                            .pollInterval(pollInterval)
+                            .atMost(checkTimeout)
                             .until(checkTaskHistory(task));
                     } catch (ConditionTimeoutException ex) {
                         replicationLog(task);

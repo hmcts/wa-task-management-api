@@ -12,6 +12,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.reset;
 
 public class IdamMockitoStubber {
 
@@ -40,6 +41,11 @@ public class IdamMockitoStubber {
         // Default no-ops for test support endpoints
         lenient().doNothing().when(idamServiceApi).createTestUser(any());
         lenient().doNothing().when(idamServiceApi).deleteTestUser(anyString());
+    }
+
+    void resetToDefaults() {
+        reset(idamWebApi, idamServiceApi);
+        stubDefaults();
     }
 
     private static String stripBearer(String token) {
