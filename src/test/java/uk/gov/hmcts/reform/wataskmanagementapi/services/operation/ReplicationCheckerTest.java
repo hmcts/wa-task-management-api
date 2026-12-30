@@ -1,10 +1,10 @@
 package uk.gov.hmcts.reform.wataskmanagementapi.services.operation;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -17,16 +17,15 @@ import uk.gov.hmcts.reform.wataskmanagementapi.entity.TaskResource;
 import uk.gov.hmcts.reform.wataskmanagementapi.services.CFTTaskDatabaseService;
 import uk.gov.hmcts.reform.wataskmanagementapi.services.MIReportingService;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -45,8 +44,17 @@ class ReplicationCheckerTest {
     private CFTTaskDatabaseService cftTaskDatabaseService;
     @Mock
     private MIReportingService miReportingService;
-    @InjectMocks
     private ReplicationChecker replicationChecker;
+
+    @BeforeEach
+    void setUp() {
+        replicationChecker = new ReplicationChecker(
+            cftTaskDatabaseService,
+            miReportingService,
+            Duration.ofMillis(10),
+            Duration.ofSeconds(1)
+        );
+    }
 
     @Test
     void should_process_replication_checker_operation() {
@@ -97,14 +105,7 @@ class ReplicationCheckerTest {
 
         verify(cftTaskDatabaseService, times(1)).findLastFiveUpdatedTasks();
 
-        await()
-            .pollInterval(1, SECONDS)
-            .atMost(20, SECONDS)
-            .until(() -> {
-                verify(miReportingService, times(1)).findByTaskIdOrderByLatestUpdate("1");
-                return true;
-            });
-
+        verify(miReportingService, times(1)).findByTaskIdOrderByLatestUpdate("1");
     }
 
     @ParameterizedTest
@@ -129,15 +130,9 @@ class ReplicationCheckerTest {
 
         verify(cftTaskDatabaseService, times(1)).findLastFiveUpdatedTasks();
 
-        await()
-            .pollInterval(1, SECONDS)
-            .atMost(20, SECONDS)
-            .until(() -> {
-                verify(miReportingService, atLeast(2)).findByTaskIdOrderByLatestUpdate("1");
-                return true;
-            });
+        verify(miReportingService, atLeast(2)).findByTaskIdOrderByLatestUpdate("1");
 
-        assertTrue(capturedOutput.getOut().contains(scenario.expectedOutput));
+        awaitLog(capturedOutput, scenario.expectedOutput);
     }
 
     @Test
@@ -162,15 +157,8 @@ class ReplicationCheckerTest {
 
         verify(cftTaskDatabaseService, times(1)).findLastFiveUpdatedTasks();
 
-        await()
-            .pollInterval(1, SECONDS)
-            .atMost(20, SECONDS)
-            .until(() -> {
-                verify(miReportingService, times(1)).findByTaskIdOrderByLatestUpdate("1");
-                verify(miReportingService, times(1)).findByTaskIdOrderByLatestUpdate("2");
-                return true;
-            });
-
+        verify(miReportingService, times(1)).findByTaskIdOrderByLatestUpdate("1");
+        verify(miReportingService, times(1)).findByTaskIdOrderByLatestUpdate("2");
     }
 
     @Test
@@ -199,20 +187,19 @@ class ReplicationCheckerTest {
 
         verify(cftTaskDatabaseService, times(1)).findLastFiveUpdatedTasks();
 
-        await()
-            .pollInterval(1, SECONDS)
-            .atMost(20, SECONDS)
-            .until(() -> {
-                verify(miReportingService, times(1)).findByTaskIdOrderByLatestUpdate("1");
-                verify(miReportingService, times(1)).findByTaskIdOrderByLatestUpdate("2");
-                verify(miReportingService, atLeast(2)).findByTaskIdOrderByLatestUpdate("3");
-                return true;
-            });
+        verify(miReportingService, times(1)).findByTaskIdOrderByLatestUpdate("1");
+        verify(miReportingService, times(1)).findByTaskIdOrderByLatestUpdate("2");
+        verify(miReportingService, atLeast(2)).findByTaskIdOrderByLatestUpdate("3");
 
-        assertTrue(capturedOutput.getOut().contains("TASK_REPLICATION_ERROR: Task replication not found for "
-                                                    + "[taskId: 3, "
-                                                    + "lastUpdatedTimestamp: 2021-05-09T20:15:20.345875+01:00, "
-                                                    + "lastUpdatedAction: assign, lastUpdatedUser: seconduser]"));
+        awaitLog(capturedOutput, "TASK_REPLICATION_ERROR: Task replication not found for "
+                                 + "[taskId: 3, "
+                                 + "lastUpdatedTimestamp: 2021-05-09T20:15:20.345875+01:00, "
+                                 + "lastUpdatedAction: assign, lastUpdatedUser: seconduser]");
+    }
+
+    // The console appender is asynchronous, so a line can reach the output after the call that logged it returns.
+    private static void awaitLog(CapturedOutput capturedOutput, String expected) {
+        await().atMost(Duration.ofSeconds(5)).until(() -> capturedOutput.getOut().contains(expected));
     }
 
     private static Stream<MismatchScenario> provideMismatchScenarios() {

@@ -35,14 +35,12 @@ import uk.gov.hmcts.reform.wataskmanagementapi.utils.ServiceMocks;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -179,10 +177,11 @@ public class DeleteTasksControllerTest {
         final List<TaskResourceCaseQueryBuilder> deletedTasks = cftTaskDatabaseService.findByTaskIdsByCaseId(caseId);
 
         assertThat(deletedTasks.size()).isEqualTo(3);
-        assertTrue(output.getOut().contains(String.format(
-            "UNTERMINATED tasks marked for deletion: %s for caseId: %s",
-            Arrays.asList(taskId1, taskId3), caseId
-        )));
+        String expectedLog = "UNTERMINATED tasks marked for deletion: %s for caseId: %s";
+        assertThat(output.getOut()).containsAnyOf(
+            String.format(expectedLog, List.of(taskId1, taskId3), caseId),
+            String.format(expectedLog, List.of(taskId3, taskId1), caseId)
+        );
 
         final List<TaskResource> taskResourceList = cftTaskDatabaseService.findByCaseIdOnly(caseId);
         OffsetDateTime expected = OffsetDateTime.now(ZoneOffset.UTC);
