@@ -54,6 +54,8 @@ env.TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX = "hmctsprod.azurecr.io/imported/"
 withPipeline(type, product, component) {
     disableLegacyDeployment()
     loadVaultSecrets(secrets)
+  // Deploys to preview or AAT while the tests run; prod still waits for them.
+  enableParallelTestTrack()
 
     env.IDAM_URL = "https://idam-api.aat.platform.hmcts.net"
     env.S2S_URL = "http://rpe-service-auth-provider-aat.service.core-compute-aat.internal"
